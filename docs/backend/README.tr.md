@@ -1,0 +1,44 @@
+# Backend
+
+[🇬🇧 English](README.md) | 🇹🇷 Türkçe
+
+Gerçek projelerden çıkarılan derslere dayanan backend standartları. Örnekler çoğunlukla Spring Boot'tandır, çünkü bu derslerin çoğu orada öğrenildi; ama kurallar Go + chi ve TypeScript + Hono için de geçerlidir. API tasarımı [REST API tasarım rehberinde](../api/rest/rest-api-design.tr.md), teknoloji seçimleri [Teknoloji Seçimi](../architecture/technology-selection/README.tr.md) bölümünde, güvenlik hataları [Güvenlik](../security/README.tr.md) bölümündedir.
+
+## Gün 1: her yeni projede kurulanlar
+
+- [ ] Katmanlar: `controller → service → repository`; iş mantığı service'te durur. → [Kod Yapısı ve Katmanlar](code-structure.tr.md)
+- [ ] İstek ve cevaplar için DTO'lar; entity'ler service'in dışına çıkmaz. → [Kod Yapısı ve Katmanlar](code-structure.tr.md)
+- [ ] Standart hata formatını dönen global bir exception handler. → [REST rehberi](../api/rest/rest-api-design.tr.md)
+- [ ] İstekteki her alan için doğrulama. → [REST rehberi](../api/rest/rest-api-design.tr.md)
+- [ ] Refresh token'lı kimlik doğrulama iskeleti (JWT veya OAuth2). → [Kimlik Doğrulama](../architecture/technology-selection/auth.tr.md)
+- [ ] Her istekte trace id taşıyan yapılandırılmış loglama. → [Gözlemlenebilirlik](observability.tr.md)
+- [ ] Bir veritabanı migration aracı (Flyway, Liquibase, goose) ve boyutu ayarlanmış bir connection pool. → [Kalıcılık ve Sorgu Performansı](persistence-and-queries.tr.md)
+- [ ] Ortamlar: `dev / test / uat / prod`. → [Yapılandırma ve Deployment](configuration-and-deployment.tr.md)
+- [ ] Health (liveness ve readiness) ve metrikler. → [Gözlemlenebilirlik](observability.tr.md)
+- [ ] CI'da `.editorconfig`, formatter ve linter (varsa SonarQube). → [Backend Testleri](../testing/backend-testing.tr.md)
+- [ ] Dışarıya yapılan her çağrıda timeout. → [Dış Servisler ve Dosyalar](external-services-and-files.tr.md)
+- [ ] En azından kötüye kullanıma karşı rate limit. → [REST rehberi](../api/rest/rest-api-design.tr.md)
+- [ ] Semantic versioning ve Conventional Commits. → [Versiyonlama ve Commit Mesajları](../git/versioning-and-commits.tr.md)
+
+## Dokümanlar
+
+1. [Kod Yapısı ve Katmanlar](code-structure.tr.md)
+2. [Kalıcılık ve Sorgu Performansı](persistence-and-queries.tr.md)
+3. [Asenkron İşler, Scheduler ve Mesajlaşma](async-jobs-and-messaging.tr.md)
+4. [Cache ve Kısa Ömürlü Veri](caching-and-otp.tr.md)
+5. [Dış Servisler ve Dosyalar](external-services-and-files.tr.md)
+6. [Gözlemlenebilirlik](observability.tr.md)
+7. [Yapılandırma ve Deployment](configuration-and-deployment.tr.md)
+8. [Pattern Sözlüğü](patterns.tr.md)
+
+## En sık unutulanlar
+
+| Alan | En sık unutulan |
+| --- | --- |
+| ORM | N+1, projection, bulk işlemler, optimistic locking |
+| API | Cursor sayfalama, toplu endpoint'ler, `Idempotency-Key` |
+| Async | Outbox + idempotent consumer, ShedLock, manuel ack |
+| Log | Trace id + MDC'nin temizlenmesi, kontrolden çıkan log hacmi |
+| Güvenlik | İçeriğe göre dosya tipi, girdi doğrulama, secret'lar için vault, timeout, en az yetki |
+| Zaman | Her yerde UTC; uygulama, sunucu, Docker ve DB bağlantısında aynı saat dilimi |
+| Deploy | Graceful shutdown, geriye uyumlu migration, semver + Conventional Commits |

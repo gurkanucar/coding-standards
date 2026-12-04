@@ -21,6 +21,9 @@ features:
   - title: Teknoloji Seçimi
     details: Proje ölçeğine göre hangi backend, veritabanı, broker, frontend, mobil, auth ve deployment stack'i seçilir.
     link: /tr/architecture/technology-selection/
+  - title: Backend
+    details: Katmanlar, sorgular, asenkron işler ve outbox, cache, gözlemlenebilirlik ve deployment için sahada denenmiş kurallar ve örnek case'ler.
+    link: /tr/backend/
   - title: Güvenlik
     details: BOLA ve JWT hatalarından internete açık veritabanı portlarına kadar projelerin en sık taşıdığı açıklar; açık ve düzeltilmiş örneklerle.
     link: /tr/security/

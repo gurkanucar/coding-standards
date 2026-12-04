@@ -22,6 +22,8 @@ saatler içinde bulur; bu yüzden bu varsayılanlar ilk deploy'dan itibaren öne
 - [ ] OS güvenlik güncellemeleri otomatik kurulur; reboot'lar planlanır.
 - [ ] Image'lar bir sürüme (veya digest'e) sabitlenir, review edilen PR'larla güncellenir ve taranır.
 - [ ] Her servisin bellek/CPU limiti ve log rotasyonu vardır.
+- [ ] Uygulama veritabanına en az yetkiye sahip bir kullanıcıyla bağlanır (superuser yok, DDL yok); migration'lar ayrı bir rol kullanır.
+- [ ] CDN veya proxy arkasında origin sadece proxy'den trafik kabul eder ve IP'si sızmamıştır.
 
 ## İnternete açılan veritabanları ve broker'lar
 
@@ -398,6 +400,58 @@ limitler (rate limit, gövde boyutu) uygulamaya aittir, bkz. [api-vulnerabilitie
 **Nasıl yakalanır:** `docker stats --no-stream` kullanımı limitlerle birlikte gösterir (`LIMIT` host belleğine
 eşitse limit yoktur). Disk kullanımı ve bellek baskısı için alarm kurun; bkz.
 [logging-and-monitoring](logging-and-monitoring.tr.md).
+
+## Uygulamanın veritabanına superuser olarak bağlanması
+
+**Hata:** API her şey için `postgres` superuser'ını (veya veritabanı sahibini) kullanır: hem migration'ları çalıştırmak hem istekleri karşılamak için.
+
+**Neden tehlikeli:** Herhangi bir SQL injection ya da çalıştırmaması gereken bir sorguyu çalıştıran herhangi bir bug tam yetkiyle çalışır: tablo silebilir, sunucudaki bütün veritabanlarını okuyabilir, rol oluşturabilir ve superuser olarak `COPY ... PROGRAM` ile sunucuda program bile çalıştırabilir. En az yetkiye sahip bir kullanıcı, aynı bug'ı çok daha küçük bir olaya çevirir.
+
+```yaml
+# ❌ the app connects as the superuser created by the image
+services:
+  api:
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/app
+```
+
+```sql
+-- ✅ separate roles: migrations own the schema, the app only reads and writes data
+CREATE ROLE app_migrator LOGIN PASSWORD '...';
+CREATE ROLE app_user LOGIN PASSWORD '...';
+
+-- run as a superuser (or the database owner)
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE, CREATE ON SCHEMA public TO app_migrator;
+GRANT USAGE ON SCHEMA public TO app_user;
+
+-- run as app_migrator, so the grants cover the tables it creates in migrations
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_user;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO app_user;
+```
+
+Migration aracı (Flyway, Liquibase, goose, Drizzle) ayrı bir adımda `app_migrator` olarak bağlanır; çalışan uygulama DDL yetkisi olmayan `app_user` olarak bağlanır. Raporlama ve analiz araçlarına kendi read-only rolleri verilir.
+
+**Nasıl yakalanır:** Production connection string'indeki kullanıcıya bakın. `psql`'de `\du` uygulamanın rolü için `Superuser` göstermemeli, uygulamanın kullanıcısıyla çalıştırılan `DROP TABLE` başarısız olmalıdır.
+
+## CDN veya proxy'nin etrafından dolaşılarak erişilebilen origin sunucu
+
+**Hata:** Site TLS, cache, WAF ve DDoS koruması için Cloudflare'in (veya başka bir proxy/CDN'in) arkasındadır ama VPS hâlâ 80/443 portlarında her yerden trafik kabul eder ve IP adresi bilinmektedir.
+
+**Neden tehlikeli:** Koruma sadece trafik proxy'den geçerse çalışır. Origin IP'si kolayca sızar: eski DNS kayıtları, DNS geçmişi servisleri, proxy'lenmemiş bir subdomain (`mail.`, `ftp.`, `dokploy.`), doğrudan sunucudan gönderilen e-postalar, certificate transparency logları. IP'yi bulan saldırgan istekleri doğrudan sunucuya gönderir: WAF yok, uçta rate limit yok, DDoS koruması yok; proxy header'larına güvenen IP tabanlı kurallar da kandırılabilir.
+
+```bash
+# ✅ allow ports 80/443 only from the proxy's published IP ranges (example: Cloudflare)
+for range in $(curl -s https://www.cloudflare.com/ips-v4); do
+  ufw allow proto tcp from "$range" to any port 80,443
+done
+```
+
+IP aralığı listesini güncel tutun (veya sunucunun hiç açık porta ihtiyaç duymaması için proxy'nin tunnel'ını, örneğin Cloudflare Tunnel'ı kullanın). Bütün public subdomain'leri proxy'leyin ya da başka bir sunucuya taşıyın, e-postaları bir mail sağlayıcısı üzerinden gönderin; eski IP public olduysa proxy'nin arkasına geçtikten sonra sunucunun IP'sini değiştirin. İstemci IP'sini proxy header'ından (`CF-Connecting-IP`) sadece istek proxy'nin aralıklarından geliyorsa okuyun. Docker'ın publish edilen portlarının `ufw`'yi atladığını unutmayın; bu dokümanın ilk bölümüne bakın.
+
+**Nasıl yakalanır:** Dışarıdan, sitenin `Host` header'ıyla doğrudan sunucunun IP'sine istek gönderin; zaman aşımına uğramalı veya reddedilmelidir.
 
 ## Kaynaklar
 

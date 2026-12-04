@@ -30,6 +30,7 @@ One page to go through before merging a pull request and before a release. Each 
 - [ ] Passwords are hashed with Argon2id or bcrypt. → [Authentication and Sessions](authentication-and-sessions.md)
 - [ ] Login, register and password reset give the same answer whether or not the account exists; brute force is limited. → [Authentication and Sessions](authentication-and-sessions.md)
 - [ ] Reset and invite tokens are random, single-use and expire. → [Authentication and Sessions](authentication-and-sessions.md)
+- [ ] The JWT payload holds nothing secret or personal: it is signed, not encrypted. → [Authentication and Sessions](authentication-and-sessions.md)
 
 ### Frontend and mobile
 
@@ -55,6 +56,7 @@ One page to go through before merging a pull request and before a release. Each 
 - [ ] CORS allows only listed origins; security headers (HSTS, `X-Content-Type-Options`, CSP, `frame-ancestors`) are set. → [Secrets and Configuration](secrets-and-configuration.md), [Frontend Security](frontend-security.md)
 - [ ] Source maps are not publicly served; no dev server runs in production. → [Exposed Debug and Admin Endpoints](exposed-endpoints.md)
 - [ ] No default credentials anywhere (database, broker, admin panels). → [Secrets and Configuration](secrets-and-configuration.md)
+- [ ] The app's secrets come from a vault or the environment, not the database; secrets stored per tenant are encrypted. → [Secrets and Configuration](secrets-and-configuration.md)
 
 ### Server and containers
 
@@ -63,6 +65,8 @@ One page to go through before merging a pull request and before a release. Each 
 - [ ] SSH accepts keys only; root login is disabled; OS security updates are automatic. → [Infrastructure and Deployment](infrastructure-and-deployment.md)
 - [ ] Containers run as a non-root user, are not privileged, do not mount the Docker socket and have resource limits. → [Infrastructure and Deployment](infrastructure-and-deployment.md)
 - [ ] TLS is valid and HTTP redirects to HTTPS. → [Infrastructure and Deployment](infrastructure-and-deployment.md)
+- [ ] The app connects to the database with a least-privilege user; migrations use a separate role. → [Infrastructure and Deployment](infrastructure-and-deployment.md)
+- [ ] Behind a CDN or proxy, the origin server accepts traffic only from the proxy. → [Infrastructure and Deployment](infrastructure-and-deployment.md)
 - [ ] Backups are encrypted, stored off the server and a restore has been tested. → [Infrastructure and Deployment](infrastructure-and-deployment.md)
 
 ### Supply chain and monitoring

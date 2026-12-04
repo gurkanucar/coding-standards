@@ -16,6 +16,7 @@ Bu doküman secret'ların nerede tutulduğunu ve uygulamanın production'da nas�
 - [ ] Hiçbir serviste varsayılan şifre (`postgres/postgres`, `guest/guest`, `admin/admin`) yoktur, "iç" servislerde bile.
 - [ ] Güvenlik header'ları (HSTS, `X-Content-Type-Options`, `frame-ancestors`) set edilir ve kapatılmaz.
 - [ ] Yapılandırma açılışta doğrulanır; zorunlu bir secret eksikse uygulama başlamaz.
+- [ ] Uygulamanın kendi secret'ları veritabanından değil vault'tan veya environment'tan gelir; veritabanındaki kiracıya özel secret'lar, veritabanı dışında tutulan bir key ile şifrelenir.
 
 ## Git'e commit edilmiş secret'lar
 
@@ -251,6 +252,52 @@ http.headers(headers -> headers
 Hono'da hazır `secureHeaders()` middleware'ini kullanın (`import { secureHeaders } from 'hono/secure-headers'`). Content-Security-Policy gibi tarayıcıya yönelik header'lar ve bunların bir React SPA için nginx'te nasıl set edileceği için [Frontend Güvenliği](frontend-security.tr.md) ve [Docker ve Nginx Deployment](../frontend/react/docker-nginx-deployment.tr.md) dokümanlarına bakın.
 
 **Nasıl yakalanır:** Deploy sonrası kontrolde `curl -sI https://app.example.com` çalıştırıp beklenen header'ları doğrulayın. Online header tarayıcıları hızlı bir genel bakış verir.
+
+## Veritabanında düz metin olarak saklanan secret'lar
+
+**Hata:** API key'leri, SMTP şifreleri, webhook secret'ları veya kiracıya özel entegrasyon bilgileri, "veritabanı zaten korunuyor" diye bir ayarlar tablosunda düz metin olarak tutulur. Bazen uygulamanın kendi başlangıç secret'ları da oraya düşer.
+
+**Neden tehlikeli:** Veritabanları sanıldığından çok daha fazla kopyalanır: backup'lar, debug için alınan dump'lar, read replica'lar, BI araçları, staging'e yapılan geri yüklemeler. Her kopya başka sistemlere ait çalışan kimlik bilgilerini taşır; tek bir SQL injection veya sızan bir backup, ödeme sağlayıcısının, mail hesabının ve entegre edilen her müşteri sisteminin ele geçirilmesine dönüşür.
+
+```sql
+-- ❌ third-party credentials as plain text in a settings table
+CREATE TABLE integrations (
+  tenant_id  uuid PRIMARY KEY,
+  smtp_user  text,
+  smtp_pass  text,       -- readable by anyone who can read a backup or run a query
+  api_key    text
+);
+```
+
+```java
+// ✅ the app's own secrets come from a vault or the environment;
+// per-tenant secrets that must live in the DB are encrypted with a key that is NOT in the DB
+@Converter
+public class EncryptedStringConverter implements AttributeConverter<String, String> {
+    private final Aead aead; // key loaded from the vault/KMS at startup, never stored in the database
+
+    public EncryptedStringConverter(Aead aead) { this.aead = aead; }
+
+    @Override
+    public String convertToDatabaseColumn(String plain) {
+        if (plain == null) return null;
+        return Base64.getEncoder().encodeToString(aead.encrypt(plain.getBytes(UTF_8), new byte[0]));
+    }
+
+    @Override
+    public String convertToEntityAttribute(String stored) {
+        if (stored == null) return null;
+        return new String(aead.decrypt(Base64.getDecoder().decode(stored), new byte[0]), UTF_8);
+    }
+}
+```
+
+- Uygulamanın kendi secret'ları (veritabanı şifresi, JWT key'i, sağlayıcı key'leri) açılışta bir secret store'dan gelir (HashiCorp Vault, AWS Secrets Manager veya küçük projelerde Dokploy'un environment ayarları). Veritabanında da repository'de de durmazlar.
+- Gizli olmayan runtime ayarları (feature flag'ler, eşikler, limitler) veritabanında durabilir ve deploy olmadan değiştirilebilir. Başlangıç yapılandırması (veritabanına nasıl ulaşılacağı) duramaz.
+- Kiracı başına saklanması gereken secret'lar, veritabanının dışında (vault veya KMS) tutulan bir key ile şifrelenir; böylece tek başına bir veritabanı kopyası işe yaramaz. Java örneği Google Tink'in `Aead`'ini kullanır; veritabanı dışından gelen bir key ile yapılan her authenticated encryption (AES-GCM) aynı şekilde çalışır.
+- Kendi kullanıcılarınızın şifreleri asla şifrelenmez, hash'lenir; bkz. [authentication-and-sessions](authentication-and-sessions.tr.md).
+
+**Nasıl yakalanır:** Şemada `*password*`, `*secret*`, `*token*`, `*api_key*` adlı kolonları arayın ve her birinin hash ya da şifreli metin olduğunu kontrol edin. Bir backup'ı test ortamına geri yükleyip neyin okunabildiğine bakın.
 
 ## Kaynaklar
 

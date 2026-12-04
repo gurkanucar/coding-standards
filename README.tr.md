@@ -11,7 +11,7 @@ docs/
 ├── general/           # İsimlendirme, formatlama, genel prensipler
 ├── git/               # Branch stratejisi, commit mesajları, PR kuralları
 ├── frontend/react/    # React standartları
-├── backend/java/      # Java / Spring standartları
+├── backend/           # Backend standartları (Java / Spring'e özel olanlar java/ altında)
 ├── mobile/flutter/    # Flutter standartları ve paket tarifleri
 ├── api/rest/          # REST API tasarımı
 ├── database/design/   # Veritabanı tasarımı ve isimlendirme

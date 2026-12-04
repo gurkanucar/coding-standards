@@ -21,6 +21,8 @@ first deploy. Platform choice itself is in [deployment](../architecture/technolo
 - [ ] OS security updates are installed automatically; reboots are planned.
 - [ ] Images are pinned to a version (or digest) and updated through reviewed PRs, with image scanning.
 - [ ] Every service has memory/CPU limits and log rotation.
+- [ ] The app connects to the database with a least-privilege user (no superuser, no DDL); migrations use a separate role.
+- [ ] Behind a CDN or proxy, the origin accepts traffic only from the proxy, and its IP has not leaked.
 
 ## Databases and brokers published to the internet
 
@@ -393,6 +395,58 @@ body size) belong in the app, see [api-vulnerabilities](api-vulnerabilities.md).
 
 **How to catch it:** `docker stats --no-stream` shows usage against limits (`LIMIT` equal to host memory means none).
 Alert on disk usage and memory pressure; see [logging-and-monitoring](logging-and-monitoring.md).
+
+## The application connects to the database as a superuser
+
+**Mistake:** The API uses the `postgres` superuser (or the database owner) for everything: running migrations and serving requests.
+
+**Why it is dangerous:** Any SQL injection, or any bug that runs a query it should not, runs with full rights: it can drop tables, read every database on the server, create roles and, as a superuser, even run programs on the host through `COPY ... PROGRAM`. A least-privilege user turns the same bug into a much smaller incident.
+
+```yaml
+# ❌ the app connects as the superuser created by the image
+services:
+  api:
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/app
+```
+
+```sql
+-- ✅ separate roles: migrations own the schema, the app only reads and writes data
+CREATE ROLE app_migrator LOGIN PASSWORD '...';
+CREATE ROLE app_user LOGIN PASSWORD '...';
+
+-- run as a superuser (or the database owner)
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE, CREATE ON SCHEMA public TO app_migrator;
+GRANT USAGE ON SCHEMA public TO app_user;
+
+-- run as app_migrator, so the grants cover the tables it creates in migrations
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_user;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO app_user;
+```
+
+The migration tool (Flyway, Liquibase, goose, Drizzle) connects as `app_migrator` in a separate step; the running app connects as `app_user`, which has no DDL rights. Reporting or analytics tools get their own read-only role.
+
+**How to catch it:** Check the user in the production connection string. `\du` in `psql` must not show `Superuser` for the app's role, and `DROP TABLE` must fail when run as the app's user.
+
+## Origin server reachable around the CDN or proxy
+
+**Mistake:** The site is behind Cloudflare (or another proxy/CDN) for TLS, caching, WAF and DDoS protection, but the VPS still accepts traffic on ports 80/443 from anywhere, and its IP address is known.
+
+**Why it is dangerous:** The protection works only if traffic goes through the proxy. The origin IP leaks easily: old DNS records, DNS history services, a subdomain that is not proxied (`mail.`, `ftp.`, `dokploy.`), emails sent directly from the server, certificate transparency logs. With the IP, an attacker sends requests straight to the server: no WAF, no rate limits at the edge, no DDoS protection, and IP-based rules that trust the proxy's headers can be fooled.
+
+```bash
+# ✅ allow ports 80/443 only from the proxy's published IP ranges (example: Cloudflare)
+for range in $(curl -s https://www.cloudflare.com/ips-v4); do
+  ufw allow proto tcp from "$range" to any port 80,443
+done
+```
+
+Keep the range list up to date (or use the proxy's tunnel, e.g. Cloudflare Tunnel, so the server needs no open port at all). Proxy every public subdomain or move it to another server, send emails through a mail provider, and change the server's IP after moving behind a proxy if the old one was public. Read the client IP from the proxy's header (`CF-Connecting-IP`) only when the request comes from the proxy's ranges. Remember that Docker-published ports bypass `ufw`; see the first section of this doc.
+
+**How to catch it:** From outside, send a request to the server's IP directly with the site's `Host` header; it must time out or be refused.
 
 ## References
 

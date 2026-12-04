@@ -16,6 +16,7 @@ This doc covers where secrets live and how an application is configured when it 
 - [ ] No default passwords (`postgres/postgres`, `guest/guest`, `admin/admin`) on any service, even "internal" ones.
 - [ ] Security headers (HSTS, `X-Content-Type-Options`, `frame-ancestors`) are set and never disabled.
 - [ ] Configuration is validated at startup; the app refuses to start if a required secret is missing.
+- [ ] The app's own secrets come from a vault or the environment, never the database; per-tenant secrets in the database are encrypted with a key kept outside it.
 
 ## Secrets committed to git
 
@@ -251,6 +252,52 @@ http.headers(headers -> headers
 In Hono, use the built-in `secureHeaders()` middleware (`import { secureHeaders } from 'hono/secure-headers'`). For browser-facing headers such as Content-Security-Policy and how to set them in nginx for a React SPA, see [Frontend Security](frontend-security.md) and [Docker and Nginx Deployment](../frontend/react/docker-nginx-deployment.md).
 
 **How to catch it:** `curl -sI https://app.example.com` in a post-deploy check, asserting the expected headers. Online header scanners give a quick overview.
+
+## Secrets stored in plain text in the database
+
+**Mistake:** API keys, SMTP passwords, webhook secrets or per-tenant integration credentials are kept as plain text in a settings table, because "the database is already protected". Sometimes the application's own bootstrap secrets end up there too.
+
+**Why it is dangerous:** Databases are copied far more than people think: backups, dumps for debugging, read replicas, BI tools, staging restores. Every copy then holds working credentials for other systems, and a single SQL injection or a leaked backup becomes a breach of the payment provider, the mail account and every integrated customer system.
+
+```sql
+-- ❌ third-party credentials as plain text in a settings table
+CREATE TABLE integrations (
+  tenant_id  uuid PRIMARY KEY,
+  smtp_user  text,
+  smtp_pass  text,       -- readable by anyone who can read a backup or run a query
+  api_key    text
+);
+```
+
+```java
+// ✅ the app's own secrets come from a vault or the environment;
+// per-tenant secrets that must live in the DB are encrypted with a key that is NOT in the DB
+@Converter
+public class EncryptedStringConverter implements AttributeConverter<String, String> {
+    private final Aead aead; // key loaded from the vault/KMS at startup, never stored in the database
+
+    public EncryptedStringConverter(Aead aead) { this.aead = aead; }
+
+    @Override
+    public String convertToDatabaseColumn(String plain) {
+        if (plain == null) return null;
+        return Base64.getEncoder().encodeToString(aead.encrypt(plain.getBytes(UTF_8), new byte[0]));
+    }
+
+    @Override
+    public String convertToEntityAttribute(String stored) {
+        if (stored == null) return null;
+        return new String(aead.decrypt(Base64.getDecoder().decode(stored), new byte[0]), UTF_8);
+    }
+}
+```
+
+- The application's own secrets (database password, JWT key, provider keys) come from a secret store (HashiCorp Vault, AWS Secrets Manager, or Dokploy's environment settings for small projects) at startup. They are not in the database, and they are not in the repository.
+- Runtime settings that are not secret (feature flags, thresholds, limits) can live in the database and be changed without a deploy. Bootstrap configuration (how to reach the database) cannot.
+- Secrets that must be stored per tenant are encrypted with a key that is kept outside the database (a vault or KMS), so a database copy alone is useless. The Java example uses Google Tink's `Aead`; any authenticated encryption (AES-GCM) with a key from outside the database works the same way.
+- Passwords of your own users are never encrypted; they are hashed, see [authentication-and-sessions](authentication-and-sessions.md).
+
+**How to catch it:** Search the schema for columns named `*password*`, `*secret*`, `*token*`, `*api_key*` and check that each one is either a hash or ciphertext. Restore a backup in a test environment and look at what is readable.
 
 ## References
 

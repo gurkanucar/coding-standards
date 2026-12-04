@@ -11,7 +11,7 @@ docs/
 ├── general/           # Naming, formatting, general principles
 ├── git/               # Branching, commit messages, PR rules
 ├── frontend/react/    # React standards
-├── backend/java/      # Java / Spring standards
+├── backend/           # Backend standards (Java / Spring specifics in java/)
 ├── mobile/flutter/    # Flutter standards and package recipes
 ├── api/rest/          # REST API design
 ├── database/design/   # Database design and naming

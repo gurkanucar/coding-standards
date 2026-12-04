@@ -21,6 +21,9 @@ features:
   - title: Technology Selection
     details: Which backend, database, broker, frontend, mobile, auth and deployment stack to pick, by project scale.
     link: /architecture/technology-selection/
+  - title: Backend
+    details: Field-tested rules for layers, queries, async jobs and outbox, caching, observability and deployment, with worked cases.
+    link: /backend/
   - title: Security
     details: The vulnerabilities projects most often ship with, from BOLA and JWT mistakes to open database ports, with vulnerable and fixed examples.
     link: /security/

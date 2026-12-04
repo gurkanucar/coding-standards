@@ -30,6 +30,7 @@ Bir pull request'i merge etmeden ve release'ten önce gözden geçirilecek tek s
 - [ ] Şifreler Argon2id veya bcrypt ile hash'leniyor. → [Kimlik Doğrulama ve Oturum](authentication-and-sessions.tr.md)
 - [ ] Giriş, kayıt ve şifre sıfırlama, hesap olsa da olmasa da aynı cevabı veriyor; brute-force sınırlı. → [Kimlik Doğrulama ve Oturum](authentication-and-sessions.tr.md)
 - [ ] Sıfırlama ve davet token'ları rastgele, tek kullanımlık ve süreli. → [Kimlik Doğrulama ve Oturum](authentication-and-sessions.tr.md)
+- [ ] JWT payload'ında gizli veya kişisel veri yok: token imzalı ama şifreli değil. → [Kimlik Doğrulama ve Oturum](authentication-and-sessions.tr.md)
 
 ### Frontend ve mobil
 
@@ -55,6 +56,7 @@ Bir pull request'i merge etmeden ve release'ten önce gözden geçirilecek tek s
 - [ ] CORS sadece listelenen origin'lere izin veriyor; güvenlik header'ları (HSTS, `X-Content-Type-Options`, CSP, `frame-ancestors`) ayarlı. → [Secret'lar ve Yapılandırma](secrets-and-configuration.tr.md), [Frontend Güvenliği](frontend-security.tr.md)
 - [ ] Source map'ler herkese açık servis edilmiyor; production'da dev server çalışmıyor. → [Dışarıya Açık Debug ve Yönetim Endpoint'leri](exposed-endpoints.tr.md)
 - [ ] Hiçbir yerde varsayılan kimlik bilgisi yok (veritabanı, broker, yönetim panelleri). → [Secret'lar ve Yapılandırma](secrets-and-configuration.tr.md)
+- [ ] Uygulamanın secret'ları veritabanından değil vault'tan veya environment'tan geliyor; kiracı başına saklanan secret'lar şifreli. → [Secret'lar ve Yapılandırma](secrets-and-configuration.tr.md)
 
 ### Sunucu ve container'lar
 
@@ -63,6 +65,8 @@ Bir pull request'i merge etmeden ve release'ten önce gözden geçirilecek tek s
 - [ ] SSH sadece key kabul ediyor; root girişi kapalı; işletim sistemi güvenlik güncellemeleri otomatik. → [Altyapı ve Deployment](infrastructure-and-deployment.tr.md)
 - [ ] Container'lar root olmayan bir kullanıcıyla çalışıyor, privileged değil, Docker socket'ini mount etmiyor ve kaynak sınırları var. → [Altyapı ve Deployment](infrastructure-and-deployment.tr.md)
 - [ ] TLS geçerli ve HTTP, HTTPS'e yönleniyor. → [Altyapı ve Deployment](infrastructure-and-deployment.tr.md)
+- [ ] Uygulama veritabanına en az yetkiye sahip bir kullanıcıyla bağlanıyor; migration'lar ayrı bir rol kullanıyor. → [Altyapı ve Deployment](infrastructure-and-deployment.tr.md)
+- [ ] CDN veya proxy arkasında origin sunucu sadece proxy'den gelen trafiği kabul ediyor. → [Altyapı ve Deployment](infrastructure-and-deployment.tr.md)
 - [ ] Backup'lar şifreli, sunucunun dışında saklanıyor ve geri yükleme test edilmiş. → [Altyapı ve Deployment](infrastructure-and-deployment.tr.md)
 
 ### Tedarik zinciri ve izleme

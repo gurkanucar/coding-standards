@@ -15,6 +15,7 @@ This document covers the authentication mistakes that real projects most often s
 - [ ] Reset tokens are random (≥ 32 bytes), stored hashed, single-use, expire in minutes, and never leak via `Referer`.
 - [ ] Password change, password reset and logout revoke refresh tokens and other sessions.
 - [ ] Admin and backoffice accounts require MFA, enforced by the server, not just offered.
+- [ ] The JWT payload holds only what authorization needs; nothing secret or personal, because it is signed, not encrypted.
 
 ## 1. Reading JWT claims without full verification
 
@@ -340,6 +341,37 @@ app.use('/admin/*', requireRole('admin'), async (c, next) => {
 With Keycloak, authentik or Logto, make MFA (TOTP or WebAuthn/passkeys) required for the admin group or realm in the provider, and also check the resulting claim (`amr` or `acr`) in the API so a misconfigured flow cannot bypass it. Prefer phishing-resistant factors (WebAuthn) for admins; avoid SMS where possible.
 
 **How to catch it:** List every role that can read other users' data or change configuration, and verify that each one requires MFA. Test that an admin token without the MFA claim gets 403.
+
+## 10. Treating the JWT payload as secret
+
+**Mistake:** Personal data, internal identifiers or secrets go into the JWT payload on the assumption that the token is encrypted.
+
+**Why it is dangerous:** A standard JWT (JWS) is signed, not encrypted. The signature proves the content was not changed; it does not hide it. The payload is base64url and anyone who sees the token can decode it: the browser, a browser extension, a proxy log, an error-monitoring tool, the user. Data in the token also stays there until it expires, even after it changes in the database.
+
+```ts
+// ❌ the payload is base64url, not encrypted: anyone holding the token can read this
+const token = await sign({
+  sub: user.id,
+  role: user.role,
+  email: user.email,
+  nationalId: user.nationalId,
+  stripeCustomerId: user.stripeCustomerId,
+}, secret)
+```
+
+```ts
+// ✅ only what the API needs to authorize the request; everything else is looked up on the server
+const token = await sign({
+  sub: user.id,
+  roles: user.roles,
+  iat: now,
+  exp: now + 15 * 60,
+}, secret)
+```
+
+Keep claims to the minimum (`sub`, roles or permissions, `iat`, `exp`, plus `iss`/`aud`). If something really has to travel inside the token and stay confidential, use an encrypted token (JWE), but first ask whether the server can look it up instead.
+
+**How to catch it:** Paste a token from a test environment into any JWT decoder and read the payload: everything you see there is public.
 
 ## References
 

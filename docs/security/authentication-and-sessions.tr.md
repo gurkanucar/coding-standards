@@ -15,6 +15,7 @@ Bu doküman, gerçek projelerin en sık canlıya taşıdığı kimlik doğrulama
 - [ ] Reset token'ları rastgeledir (≥ 32 byte), hash'lenmiş saklanır, tek kullanımlıktır, dakikalar içinde sona erer ve `Referer` ile sızmaz.
 - [ ] Parola değişikliği, parola sıfırlama ve logout refresh token'ları ve diğer oturumları iptal eder.
 - [ ] Admin ve backoffice hesapları için MFA zorunludur ve bunu sunucu zorlar; sadece "seçenek olarak sunulması" yetmez.
+- [ ] JWT payload'ı sadece yetkilendirmenin ihtiyaç duyduğunu taşır; gizli veya kişisel veri yoktur, çünkü token imzalıdır ama şifreli değildir.
 
 ## 1. JWT claim'lerini tam doğrulamadan okumak
 
@@ -340,6 +341,37 @@ app.use('/admin/*', requireRole('admin'), async (c, next) => {
 Keycloak, authentik veya Logto'da admin grubu ya da realm'i için MFA (TOTP veya WebAuthn/passkey) sağlayıcı tarafında zorunlu yapılır; ayrıca ortaya çıkan claim (`amr` veya `acr`) API'de de kontrol edilir, böylece yanlış yapılandırılmış bir akış bunu atlatamaz. Admin'ler için phishing'e dayanıklı faktörler (WebAuthn) tercih edilir; mümkünse SMS'ten kaçınılır.
 
 **Nasıl yakalanır:** Başka kullanıcıların verisini okuyabilen veya konfigürasyonu değiştirebilen her rol listelenir ve her birinin MFA gerektirdiği doğrulanır. MFA claim'i olmayan bir admin token'ının 403 aldığı test edilir.
+
+## 10. JWT payload'ını gizli sanmak
+
+**Hata:** Token'ın şifreli olduğu varsayılarak JWT payload'ına kişisel veri, iç kimlikler veya secret'lar konur.
+
+**Neden tehlikeli:** Standart bir JWT (JWS) imzalıdır, şifreli değildir. İmza içeriğin değiştirilmediğini kanıtlar; içeriği gizlemez. Payload base64url'dir ve token'ı gören herkes onu decode edebilir: tarayıcı, bir tarayıcı eklentisi, bir proxy logu, hata izleme aracı, kullanıcının kendisi. Token'daki veri, veritabanında değişse bile token'ın süresi dolana kadar orada kalır.
+
+```ts
+// ❌ the payload is base64url, not encrypted: anyone holding the token can read this
+const token = await sign({
+  sub: user.id,
+  role: user.role,
+  email: user.email,
+  nationalId: user.nationalId,
+  stripeCustomerId: user.stripeCustomerId,
+}, secret)
+```
+
+```ts
+// ✅ only what the API needs to authorize the request; everything else is looked up on the server
+const token = await sign({
+  sub: user.id,
+  roles: user.roles,
+  iat: now,
+  exp: now + 15 * 60,
+}, secret)
+```
+
+Claim'leri en azda tutun (`sub`, roller veya yetkiler, `iat`, `exp`, ayrıca `iss`/`aud`). Bir bilginin gerçekten token içinde taşınması ve gizli kalması gerekiyorsa şifreli token (JWE) kullanın; ama önce sunucunun bu bilgiyi kendisinin bulup bulamayacağını sorun.
+
+**Nasıl yakalanır:** Test ortamından bir token'ı herhangi bir JWT decoder'a yapıştırıp payload'ı okuyun: orada gördüğünüz her şey herkese açıktır.
 
 ## Kaynaklar
 
