@@ -48,7 +48,7 @@ final items = [
 ];
 ```
 **Öğeler bir kez oluşturulur** (`initState` / `didChangeDependencies`), `build` içinde değil: StoryView oynatma
-durumunu (`shown`) öğelerin üzerinde tutar ve yeniden oluşturmak hikâyeyi baştan başlatır.
+state'ini (`shown`) öğelerin üzerinde tutar ve yeniden oluşturmak hikâyeyi baştan başlatır.
 
 ### 3. Görüntüleyici
 ```dart

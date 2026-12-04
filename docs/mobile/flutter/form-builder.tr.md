@@ -195,7 +195,7 @@ class SignUpData extends Equatable {
 - Alan adları **tek** bir yerde (`SignUpFields`) tutulur. `name:` içindeki bir yazım hatası sessizce yeni bir key oluşturur.
 - Ham `Map` uygulama içinde dolaştırılmaz; doğrulamadan hemen sonra bir modele dönüştürülür.
 - Equatable: bkz. [equatable ile Değer Eşitliği](equatable.tr.md). `EquatableConfig.stringify` debug'da `true`'dur;
-  bu yüzden gizli bilgi taşıyan sınıflar `stringify => false` ile override edilmelidir.
+  bu yüzden secret taşıyan sınıflar `stringify => false` ile override edilmelidir.
 
 ## Diğer alan tipleri — `lib/forms/form_fields_page.dart`
 Bir alan vitrini sayfası (örneğin `FormFieldsPage`) tüm hazır alanları ve ek olarak özel, koşullu ve dinamik alanları

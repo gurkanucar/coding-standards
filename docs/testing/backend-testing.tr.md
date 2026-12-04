@@ -8,7 +8,7 @@ Bu doküman backend kodunun nasıl test edildiğini tanımlar: hangi tür testin
 
 - [ ] Önce entegrasyon testleri gelir; unit testler etraflarındaki saf mantığı kapsar.
 - [ ] Controller'lar `@WebMvcTest` ile test edilir (HTTP eşlemesi, validation, hata formatı).
-- [ ] Veritabanına, Kafka'ya, RabbitMQ'ya ya da Redis'e dokunan testler bellek içi bir taklidi değil, Testcontainers'ta gerçeğini kullanır.
+- [ ] Veritabanına, Kafka'ya, RabbitMQ'ya ya da Redis'e dokunan testler in-memory bir fake'i değil, Testcontainers'ta gerçeğini kullanır.
 - [ ] E-posta Mailpit'e (ya da MailHog'a) karşı test edilir, asla gerçek bir SMTP sunucusuna değil.
 - [ ] CI formatter kontrolünü, linter'ı, tüm testleri ve SonarQube'u çalıştırır; herhangi bir hata merge'ü engeller.
 - [ ] Outbox atomikliğinin testi vardır: transaction rollback olduğunda ne outbox satırı ne job kalır.
@@ -17,19 +17,19 @@ Bu doküman backend kodunun nasıl test edildiğini tanımlar: hangi tür testin
 
 ## Önce entegrasyon testleri
 
-**Kural: varsayılan test entegrasyon testidir; unit test tamamlayıcıdır.** Backend bug'larının çoğu tek bir method'un içinde değildir. Controller ile DTO arasındaki eşlemededir, yanlış satırları dönen bir sorgudadır, bir transaction sınırındadır, eksik bir unique constraint'tedir ya da iki bileşenin konuşma biçimindedir. Her bağımlılığı mock'lanmış bir unit test bunların hepsinin içinden geçip gider.
+**Kural: varsayılan test entegrasyon testidir; unit test tamamlayıcıdır.** Backend bug'larının çoğu tek bir method'un içinde değildir. Controller ile DTO arasındaki eşlemededir, yanlış satırları dönen bir sorgudadır, bir transaction sınırındadır, eksik bir unique constraint'tedir ya da iki bileşenin konuşma biçimindedir. Her dependency'si mock'lanmış bir unit test bunların hepsinin içinden geçip gider.
 
 | Test türü | Neyi kanıtlar | Ne için |
 | --- | --- | --- |
 | Entegrasyon (`@SpringBootTest` + Testcontainers) | Gerçek akış çalışıyor: HTTP ya da mesaj girer, veritabanı durumu ve giden mesajlar çıkar | Her use case, her kritik akış |
-| Slice (`@WebMvcTest`, `@DataJpaTest`) | Tek bir katman gerçek framework yapılandırmasıyla çalışıyor | Controller'lar, karmaşık sorgular |
+| Slice (`@WebMvcTest`, `@DataJpaTest`) | Tek bir katman gerçek framework konfigürasyonuyla çalışıyor | Controller'lar, karmaşık sorgular |
 | Unit (düz JUnit) | Saf bir fonksiyon doğru sonucu hesaplıyor | Hesaplamalar, durum makineleri, mantık içeren mapper'lar |
 
 Unit testler mantığın saf olduğu ve çok vakası olduğu yerlerde (fiyat hesaplama, yoklama hesabı, bir durum geçiş tablosu) hâlâ faydalıdır; orada hızlı ve nettirler. Yerini tutamadıkları şey, gerçek yolu çalıştıran bir testtir.
 
 ## @WebMvcTest ile controller testleri
 
-`@WebMvcTest` sadece web katmanını başlatır: controller'lar, JSON eşlemesi, validation, exception handler'lar ve güvenlik filtreleri. Service'ler mock'lanır. HTTP sözleşmesini test etmenin doğru yeri burasıdır: status kodları, hata formatı ve validation. Hata gövdesi [../api/rest/rest-api-design.tr.md](../api/rest/rest-api-design.tr.md) içinde tanımlanan RFC 9457 problem details'tır.
+`@WebMvcTest` sadece web katmanını başlatır: controller'lar, JSON eşlemesi, validation, exception handler'lar ve güvenlik filtreleri. Service'ler mock'lanır. HTTP sözleşmesini test etmenin doğru yeri burasıdır: status kodları, hata formatı ve validation. Hata body'si [../api/rest/rest-api-design.tr.md](../api/rest/rest-api-design.tr.md) içinde tanımlanan RFC 9457 problem details'tır.
 
 ```java
 @WebMvcTest(ReportController.class)
@@ -70,7 +70,7 @@ Güvenlik kuralları (hangi rol hangi endpoint'i çağırabilir) da sözleşmeni
 
 ## Testcontainers ile gerçek altyapı
 
-**Kural: veritabanı, broker ya da cache gerektiren testler gerçeğini, bir container'da başlatarak kullanır.** H2, PostgreSQL değildir: PostgreSQL'in reddettiği SQL'i kabul eder, kilitleme davranışı farklıdır ve test edilecek bir `FOR UPDATE SKIP LOCKED` davranışı yoktur. Gömülü bir broker, ack ve yeniden teslimat konusunda gerçek Kafka ya da RabbitMQ gibi davranmaz. Bir taklide karşı yazılan test, kodun o taklitle çalıştığını kanıtlar.
+**Kural: veritabanı, broker ya da cache gerektiren testler gerçeğini, bir container'da başlatarak kullanır.** H2, PostgreSQL değildir: PostgreSQL'in reddettiği SQL'i kabul eder, locking davranışı farklıdır ve test edilecek bir `FOR UPDATE SKIP LOCKED` davranışı yoktur. Gömülü bir broker, ack ve yeniden teslimat konusunda gerçek Kafka ya da RabbitMQ gibi davranmaz. Bir fake'e karşı yazılan test, kodun o fake'le çalıştığını kanıtlar.
 
 Spring Boot'un `@ServiceConnection`'ı container'ın host, port ve kimlik bilgilerini uygulamaya otomatik bağlar:
 
@@ -191,7 +191,7 @@ class CloseLessonOutboxTest extends IntegrationTest {
 }
 ```
 
-Biri outbox yazımını ayrı bir transaction'a (`REQUIRES_NEW`) taşırsa, mesajı doğrudan broker'a yayınlarsa ya da job'ı transaction dışında enqueue ederse ilk test kırılır. Aynı testi her "kaydet + enqueue" method'u için yaz; örneğin "rapor isteği rollback oldu → üretim job'ı satırı yok".
+Biri outbox yazımını ayrı bir transaction'a (`REQUIRES_NEW`) taşırsa, mesajı doğrudan broker'a publish ederse ya da job'ı transaction dışında enqueue ederse ilk test kırılır. Aynı testi her "kaydet + enqueue" method'u için yaz; örneğin "rapor isteği rollback oldu → üretim job'ı satırı yok".
 
 ### Idempotency: aynı mesaj iki kez, tek sonuç
 
@@ -258,7 +258,7 @@ Bir yarışın bozabileceği her kural için böyle bir test yaz: bir kota ("5 d
 
 ## İlgili dokümanlar
 
-- [../backend/async-jobs-and-messaging.tr.md](../backend/async-jobs-and-messaging.tr.md): outbox, idempotent consumer'lar, scheduler'lar ve job kilitleme
-- [../backend/persistence-and-queries.tr.md](../backend/persistence-and-queries.tr.md): kilitleme, unique constraint'ler, sorgu performansı
+- [../backend/async-jobs-and-messaging.tr.md](../backend/async-jobs-and-messaging.tr.md): outbox, idempotent consumer'lar, scheduler'lar ve job locking
+- [../backend/persistence-and-queries.tr.md](../backend/persistence-and-queries.tr.md): locking, unique constraint'ler, sorgu performansı
 - [../backend/configuration-and-deployment.tr.md](../backend/configuration-and-deployment.tr.md): migration'lar ve constraint kontrolleri
 - [../api/rest/rest-api-design.tr.md](../api/rest/rest-api-design.tr.md): controller testlerinin doğruladığı HTTP sözleşmesi

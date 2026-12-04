@@ -11,7 +11,7 @@ Bu doküman backend kodunun katmanlara nasıl ayrıldığını, sınıf ve metho
 - [ ] Entity'ler service katmanından dışarı çıkmaz; her cevap bir DTO'dur.
 - [ ] Bütün hata cevaplarını tek bir global exception handler, REST rehberindeki formatta üretir.
 - [ ] 500 hataları istemciye detay vermez; hatanın tamamı `traceId` ile loglanır.
-- [ ] Geri döndürülemeyen işlemler (silme, toplu güncelleme) ikinci ve açık bir onay adımı ister.
+- [ ] Geri döndürülemeyen işlemler (silme, bulk güncelleme) ikinci ve açık bir onay adımı ister.
 - [ ] 1000 satırdan uzun sınıf, 150 satırdan uzun method, 5'ten fazla parametreli method yok.
 - [ ] İç içe `if` yerine guard clause; karmaşık koşullar isimli method'lara çıkarılır.
 - [ ] "Belki lazım olur" diye soyutlama eklenmez.
@@ -64,7 +64,7 @@ Go veya Hono'da yapı aynıdır: handler isteği çözer ve doğrular, bir servi
 
 Her cevap entity'den üretilen bir DTO'dur. Entity'nin kendisi asla istemciye serialize edilmez.
 
-**Neden:** Entity, istemcinin görmemesi gereken alanlar taşır (parola hash'leri, iç bayraklar, başka kiracıların referansları). Entity'yi serialize etmek transaction dışında lazy loading tetikler, API sözleşmesini veritabanı şemasına bağlar ve çift yönlü ilişkilerde sonsuz döngüye girebilir. DTO sözleşmeyi açık hale getirir: yeni bir kolon, biri bilerek eklemedikçe API'de görünmez.
+**Neden:** Entity, istemcinin görmemesi gereken alanlar taşır (parola hash'leri, iç bayraklar, başka tenant'ların referansları). Entity'yi serialize etmek transaction dışında lazy loading tetikler, API sözleşmesini veritabanı şemasına bağlar ve çift yönlü ilişkilerde sonsuz döngüye girebilir. DTO sözleşmeyi açık hale getirir: yeni bir kolon, biri bilerek eklemedikçe API'de görünmez.
 
 ```java
 public record OrderResponse(long id, String status, MoneyDto total, Instant createdAt) {
@@ -122,11 +122,11 @@ ProblemDetail handleUnexpected(Exception ex) {
 }
 ```
 
-**Neden:** Stack trace, SQL parçaları, sınıf adları ve dosya yolları saldırgana hangi framework'ü, veritabanını ve kütüphane sürümlerini kullandığınızı söyler. İstemci zaten bunlarla bir şey yapamaz. Kullanıcı `traceId`'yi iletir, geliştirici aynı isteği log'larda bulur. Neyin loglanacağı ve neyin asla loglanmayacağı [Loglama ve İzleme](../security/logging-and-monitoring.tr.md) ve [Gözlemlenebilirlik](observability.tr.md) dokümanlarındadır.
+**Neden:** Stack trace, SQL parçaları, sınıf adları ve dosya yolları saldırgana hangi framework'ü, veritabanını ve kütüphane sürümlerini kullandığınızı söyler. İstemci zaten bunlarla bir şey yapamaz. Kullanıcı `traceId`'yi iletir, geliştirici aynı isteği log'larda bulur. Neyin loglanacağı ve neyin asla loglanmayacağı [Loglama ve İzleme](../security/logging-and-monitoring.tr.md) ve [Observability](observability.tr.md) dokümanlarındadır.
 
 ## 5. Geri döndürülemeyen işlemlerde iki adımlı onay
 
-Geri alınamayan işlemler (kalıcı silme, toplu güncelleme, toplu iptal, veri temizleme) tek bir istekle çalıştırılmaz. İlk adım ne olacağını gösterir; ikinci adım açık bir onayla işlemi çalıştırır.
+Geri alınamayan işlemler (kalıcı silme, bulk güncelleme, bulk iptal, veri temizleme) tek bir istekle çalıştırılmaz. İlk adım ne olacağını gösterir; ikinci adım açık bir onayla işlemi çalıştırır.
 
 Yaygın yapı önce önizleme, sonra onaydır:
 
@@ -147,7 +147,7 @@ POST /orders/bulk-cancel
 - Onay token'ı kısa ömürlüdür ve kullanıcıya ve önizlemenin parametrelerine bağlıdır. Başka bir filtreden veya başka bir kullanıcıdan gelen token reddedilir.
 - İki adım arasında etkilenen küme anlamlı biçimde değiştiyse işlem reddedilir ve kullanıcı yeniden önizleme yapar.
 
-**Neden:** Toplu bir işlemde yanlış filtre ya da yanlış ID'ye gönderilen bir silme, commit edildikten sonra rollback ile düzeltilemez. İstemcideki onay penceresi tek başına yetmez: script'ler, retry'lar ve başka istemciler API'yi doğrudan çağırır. Mümkünse silmeyi baştan geri alınabilir yapın: soft delete (bkz. [Kalıcılık ve Sorgu Performansı](persistence-and-queries.tr.md)). Toplu işlem endpoint kuralları (kalem bazında sonuç, kalem limiti) REST rehberinin 10. bölümündedir.
+**Neden:** Bulk bir işlemde yanlış filtre ya da yanlış ID'ye gönderilen bir silme, commit edildikten sonra rollback ile düzeltilemez. İstemcideki onay penceresi tek başına yetmez: script'ler, retry'lar ve başka istemciler API'yi doğrudan çağırır. Mümkünse silmeyi baştan geri alınabilir yapın: soft delete (bkz. [Persistence ve Sorgu Performansı](persistence-and-queries.tr.md)). Bulk işlem endpoint kuralları (kalem bazında sonuç, kalem limiti) REST rehberinin 10. bölümündedir.
 
 ## 6. Sınıf ve method boyut sınırları
 
@@ -217,16 +217,16 @@ Güzellik sadeliktedir ve sadelik katman eklemekle değil, azaltmakla gelir. Ger
 
 - Tam olarak tek implementasyonu olan ve ikincisi için somut bir plan bulunmayan bir şey için interface, factory veya strategy yok.
 - "Tutarlılık için" her sınıfın extend etmek zorunda olduğu generic base service veya base controller yok.
-- Kimsenin değiştirmek istemediği bir davranış için yapılandırma seçeneği yok.
+- Kimsenin değiştirmek istemediği bir davranış için konfigürasyon seçeneği yok.
 - Ölü kod yorum satırına alınmaz, silinir; geçmişi version control tutar.
 
 **Neden:** Her soyutlama, bir sonraki geliştiricinin gerçekte ne olduğunu bulmak için içinden geçmesi gereken bir katmandır. Silinmesi kolay kod, geleceği tahmin etmeye çalışan koddan daha kolay değişir. İkinci kullanım geldiğinde doğru soyutlama genelde nettir ve önceden tahmin edilenden farklıdır.
 
 ## İlgili dokümanlar
 
-- [REST API Tasarım Rehberi](../api/rest/rest-api-design.tr.md): cevap zarfı, hata kataloğu, doğrulama, toplu işlemler
-- [Kalıcılık ve Sorgu Performansı](persistence-and-queries.tr.md): repository'ler, sorgular, soft delete
-- [Gözlemlenebilirlik](observability.tr.md): loglama, `traceId`, hata izleme
+- [REST API Tasarım Rehberi](../api/rest/rest-api-design.tr.md): cevap zarfı, hata kataloğu, doğrulama, bulk işlemler
+- [Persistence ve Sorgu Performansı](persistence-and-queries.tr.md): repository'ler, sorgular, soft delete
+- [Observability](observability.tr.md): loglama, `traceId`, hata izleme
 - [Loglama ve İzleme](../security/logging-and-monitoring.tr.md): asla loglanmaması gerekenler
 - [API Zafiyetleri](../security/api-vulnerabilities.tr.md): mass assignment ve aşırı veri ifşası
 - [Pattern Sözlüğü](patterns.tr.md)

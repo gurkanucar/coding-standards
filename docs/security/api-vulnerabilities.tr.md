@@ -2,22 +2,22 @@
 
 [🇬🇧 English](api-vulnerabilities.md) | 🇹🇷 Türkçe
 
-Bu doküman, OWASP API Security Top 10 (2023) listesine dayanarak gerçek projelerin en sık canlıya çıkardığı API hatalarını anlatır: eksik sahiplik ve kiracı kontrolleri, mass assignment, gereğinden fazla veri dönen cevaplar, eksik fonksiyon seviyesi yetki kontrolleri, sınırsız kaynak kullanımı, kötüye kullanılabilen iş akışları, SSRF, unutulmuş endpoint'ler ve üçüncü parti API'lere körü körüne güven. Bu hatalar her fonksiyonel testten geçer, çünkü normal akış çalışır; ancak birisi arayüzün asla göndermeyeceği bir istek gönderdiğinde ortaya çıkar. Bozuk kimlik doğrulama (API2) [authentication-and-sessions](authentication-and-sessions.tr.md) dokümanında, güvenlik yapılandırma hataları (API8) ise [secrets-and-configuration](secrets-and-configuration.tr.md) ve [infrastructure-and-deployment](infrastructure-and-deployment.tr.md) dokümanlarında anlatılır. Genel API kuralları (doğrulama, status kodları, rate limit header'ları) için [REST API tasarım rehberinin](../api/rest/rest-api-design.tr.md) 9. ve 13. bölümlerine bakın.
+Bu doküman, OWASP API Security Top 10 (2023) listesine dayanarak gerçek projelerin en sık canlıya çıkardığı API hatalarını anlatır: eksik sahiplik ve tenant kontrolleri, mass assignment, gereğinden fazla veri dönen cevaplar, eksik fonksiyon seviyesi yetki kontrolleri, sınırsız kaynak kullanımı, kötüye kullanılabilen iş akışları, SSRF, unutulmuş endpoint'ler ve üçüncü parti API'lere körü körüne güven. Bu hatalar her fonksiyonel testten geçer, çünkü normal akış çalışır; ancak birisi arayüzün asla göndermeyeceği bir istek gönderdiğinde ortaya çıkar. Bozuk authentication (API2) [authentication-and-sessions](authentication-and-sessions.tr.md) dokümanında, güvenlik konfigürasyon hataları (API8) ise [secrets-and-configuration](secrets-and-configuration.tr.md) ve [infrastructure-and-deployment](infrastructure-and-deployment.tr.md) dokümanlarında anlatılır. Genel API kuralları (doğrulama, status kodları, rate limit header'ları) için [REST API tasarım rehberinin](../api/rest/rest-api-design.tr.md) 9. ve 13. bölümlerine bakın.
 
 ## Hızlı kontrol listesi
 
 - [ ] Bir kaydı ID ile yükleyen her sorgu, sahibine veya çağıranın yetkilerine göre de filtreler.
-- [ ] Kiracı ID'si token'dan gelir ve her sorgu veri erişim katmanında kiracıya göre sınırlanır (helper veya row-level security).
-- [ ] İstek gövdeleri, izin verilen alanları açıkça listeleyen DTO'lara bağlanır; bilinmeyen alanlar reddedilir.
+- [ ] Tenant ID'si token'dan gelir ve her sorgu veri erişim katmanında tenant'a göre sınırlanır (helper veya row-level security).
+- [ ] Request body'ler, izin verilen alanları açıkça listeleyen DTO'lara bağlanır; bilinmeyen alanlar reddedilir.
 - [ ] Cevaplar açık response tiplerinden üretilir; entity veya veritabanı satırı doğrudan serialize edilmez.
-- [ ] Yetkilendirme varsayılan olarak reddeder; admin ve iç işlemlerin sunucuda açık bir rol kontrolü vardır.
-- [ ] Her listenin en büyük sayfa boyutu, her gövdenin boyut limiti, her isteğin timeout'u ve rate limit'i vardır.
+- [ ] Authorization varsayılan olarak reddeder; admin ve iç işlemlerin sunucuda açık bir rol kontrolü vardır.
+- [ ] Her listenin en büyük sayfa boyutu, her body'nin boyut limiti, her isteğin timeout'u ve rate limit'i vardır.
 - [ ] Hassas akışlarda (OTP, kayıt, kupon, ödeme) hesap başına limit ve veritabanı seviyesinde tekillik vardır.
 - [ ] Kullanıcının verdiği URL'lere sunucudan yapılan istekler iç adresleri engeller ve sadece `https`'e izin verir.
 - [ ] Her API versiyonu ve ortamı listelidir, aynı auth middleware'inden geçer ve bir sahibi vardır.
 - [ ] Üçüncü parti API cevapları doğrulanır, süreyle sınırlanır ve kullanıcı girdisinden daha güvenilir sayılmaz.
 
-## Nesne seviyesinde bozuk yetkilendirme (BOLA / IDOR)
+## Nesne seviyesinde bozuk authorization (BOLA / IDOR)
 
 **Hata:** Endpoint, çağıranın giriş yapmış olduğunu kontrol eder, sonra kaydı URL'deki ID ile yükler ama kaydın çağırana ait olup olmadığına bakmaz.
 
@@ -49,9 +49,9 @@ Aynı kural güncelleme, silme, iç içe kaynaklar (`/orders/42/items/7`: hem eb
 
 **Nasıl yakalanır:** Review'da `:id` içeren her route için `where` koşulunu bulun ve "çağıran bu sorgunun neresinde?" diye sorun. Her kaynak için bir entegrasyon testi ekleyin: A kullanıcısı kayıt oluşturur, B kullanıcısı onu ister ve 404 almalıdır.
 
-## Eksik kiracı filtresi (multi-tenant veri sızıntısı)
+## Eksik tenant filtresi (multi-tenant veri sızıntısı)
 
-**Hata:** Çok kiracılı (multi-tenant) bir sistemde her sorgu `where tenant_id = ?` koşulunu elle hatırlamak zorundadır ve bir sorgu (rapor, arama, export, arka plan işi) bunu unutur.
+**Hata:** Multi-tenant bir sistemde her sorgu `where tenant_id = ?` koşulunu elle hatırlamak zorundadır ve bir sorgu (rapor, arama, export, arka plan işi) bunu unutur.
 
 **Neden tehlikeli:** Tek bir eksik filtre, A şirketinin faturalarını B şirketine gösterir. Genellikle bir liste veya arama endpoint'idir; bu yüzden sızan şey tek bir kayıt değil, tablonun tamamıdır. Üstelik çoğu zaman sonradan eklenen kodda olur: yeni bir admin raporu, bir CSV export'u, mail gönderen bir job.
 
@@ -98,11 +98,11 @@ CREATE POLICY tenant_isolation ON invoices
 
 Uygulama, superuser olmayan ve `BYPASSRLS` yetkisi olmayan bir rolle bağlanmalıdır; bu roller policy'leri atlar. Migration'lar ayrı bir sahip rolü kullanabilir. RLS kullanmıyorsanız filtreyi her sorguda değil, tek bir yerde zorunlu kılın (repository base sınıfı, Hibernate filter, query helper).
 
-**Nasıl yakalanır:** Entegrasyon testlerinde iki kiracı oluşturun ve her liste, arama ve export endpoint'inin sadece çağıranın kiracısını döndüğünü doğrulayın. Kiracıya ait tablolarda `tenant_id` içermeyen sorguları grep ile arayın. `tenantId`'yi asla URL'den veya gövdeden kabul etmeyin (REST rehberi, bölüm 13).
+**Nasıl yakalanır:** Entegrasyon testlerinde iki tenant oluşturun ve her liste, arama ve export endpoint'inin sadece çağıranın tenant'ını döndüğünü doğrulayın. Tenant'a ait tablolarda `tenant_id` içermeyen sorguları grep ile arayın. `tenantId`'yi asla URL'den veya body'den kabul etmeyin (REST rehberi, bölüm 13).
 
 ## Mass assignment
 
-**Hata:** İstek gövdesi doğrudan entity'ye bağlanır veya olduğu gibi `update(...)`'e verilir; böylece istemci, arayüzün hiç göstermediği alanlar dahil her alanı değiştirebilir.
+**Hata:** Request body doğrudan entity'ye bağlanır veya olduğu gibi `update(...)`'e verilir; böylece istemci, arayüzün hiç göstermediği alanlar dahil her alanı değiştirebilir.
 
 **Neden tehlikeli:** Bu API3'ün yarısıdır. Kullanıcı profil güncellemesine `"role": "ADMIN"`, `"emailVerified": true`, `"balance": 99999` veya `"tenantId": "<other>"` ekler ve sunucu bunu kaydeder. Arayüzde saldırıyı ima eden hiçbir şey yoktur; saldırganın sadece alan adlarını tahmin etmesi yeter, ki bunları genellikle API'nin kendi cevapları ele verir.
 
@@ -133,7 +133,7 @@ public ProfileResponse updateMe(@AuthenticationPrincipal Jwt jwt,
 
 Bilinmeyen alanları sessizce yok saymak yerine hata yapın: Spring'de `spring.jackson.deserialization.fail-on-unknown-properties=true`, zod'da `z.object({...}).strict()`, Go'da `json.Decoder.DisallowUnknownFields()` kullanın. Reddetmek, deneme yapan istekleri loglarda görünür kılar.
 
-**Nasıl yakalanır:** `@RequestBody` olarak entity sınıfı veya `Map` alan her controller'ı, her `update(table).set(body)` kullanımını işaretleyin. Test: `role` veya `tenantId` içeren bir gövde gönderin; 400/422 döndüğünü ve kayıtlı değerin değişmediğini doğrulayın.
+**Nasıl yakalanır:** `@RequestBody` olarak entity sınıfı veya `Map` alan her controller'ı, her `update(table).set(body)` kullanımını işaretleyin. Test: `role` veya `tenantId` içeren bir body gönderin; 400/422 döndüğünü ve kayıtlı değerin değişmediğini doğrulayın.
 
 ## Gereğinden fazla veri döndürme
 
@@ -159,11 +159,11 @@ app.get('/users/:id/public-profile', async (c) => {
 });
 ```
 
-Her kullanım için ayrı bir response tipi tanımlayın (`PublicProfile`, `MyProfile`, `AdminUserView`); alanları "bazen" dolan tek bir tip kullanmayın. Hatalar da buna dahildir: hata gövdesindeki stack trace ve SQL mesajları da veri sızıntısıdır.
+Her kullanım için ayrı bir response tipi tanımlayın (`PublicProfile`, `MyProfile`, `AdminUserView`); alanları "bazen" dolan tek bir tip kullanmayın. Hatalar da buna dahildir: hata body'sindeki stack trace ve SQL mesajları da veri sızıntısıdır.
 
-**Nasıl yakalanır:** Handler'larda `select *` kullanımını ve controller'lardan entity döndürmeyi yasaklayın (Spring'de bir ArchUnit kuralı iyi çalışır). Cevap gövdeleri için snapshot testi yazın; böylece yeni bir kolon API'ye fark edilmeden çıkmaz.
+**Nasıl yakalanır:** Handler'larda `select *` kullanımını ve controller'lardan entity döndürmeyi yasaklayın (Spring'de bir ArchUnit kuralı iyi çalışır). Response body'leri için snapshot testi yazın; böylece yeni bir kolon API'ye fark edilmeden çıkmaz.
 
-## Fonksiyon seviyesinde bozuk yetkilendirme
+## Fonksiyon seviyesinde bozuk authorization
 
 **Hata:** Admin veya iç işlemler sadece arayüzde gizlenerek korunur ya da bir yoldaki HTTP metotlarının sadece bazılarında rol kontrolü vardır.
 
@@ -206,7 +206,7 @@ Rol kontrollerini (bu tür kullanıcı bunu yapabilir mi?) nesne kontrollerinden
 
 ## Sınırsız kaynak tüketimi
 
-**Hata:** API her sayfa boyutunu, her gövde boyutunu, toplu işlemde her sayıda öğeyi ve dakikada her sayıda isteği kabul eder.
+**Hata:** API her sayfa boyutunu, her body boyutunu, batch'te her sayıda öğeyi ve dakikada her sayıda isteği kabul eder.
 
 **Neden tehlikeli:** Bu API4'tür. `?size=1000000` veritabanına ve JSON serializer'ına devasa iş yaptırır; büyük bir upload belleği veya diski doldurur; SMS gönderen ya da ücretli bir API'yi çağıran bir endpoint fatura şişirir. Tek bir istemci, hiçbir "hack" yapmadan küçük bir VPS'i herkes için çökertebilir.
 
@@ -245,7 +245,7 @@ app.get('/api/products', zValidator('query', pageQuery), async (c) => {
 
 Kullanıcı veya API key başına rate limit ekleyin; pahalı işlemler (export, rapor, AI çağrıları, SMS) için daha düşük bir kota koyun. Go'da `github.com/go-chi/httprate` chi middleware'i sağlar; Spring'de Bucket4j ile bir filter yaygındır; uygulamanın önündeki reverse proxy'de bir limit de iyi bir ek katmandır. Ayrıca veritabanında statement timeout ayarlayın ve GraphQL kullanıyorsanız derinliği sınırlayın.
 
-**Nasıl yakalanır:** Her endpoint için tek bir isteğin yol açabileceği en fazla işi yazın. Her `limit`, upload ve toplu işlemin kesin bir üst sınırı olduğunu review'da kontrol edin. Pahalı endpoint'lere canlıya çıkmadan önce yük testi yapın.
+**Nasıl yakalanır:** Her endpoint için tek bir isteğin yol açabileceği en fazla işi yazın. Her `limit`, upload ve batch'in kesin bir üst sınırı olduğunu review'da kontrol edin. Pahalı endpoint'lere canlıya çıkmadan önce yük testi yapın.
 
 ## Hassas iş akışlarına sınırsız erişim
 
@@ -291,13 +291,13 @@ func (s *Store) Redeem(ctx context.Context, userID, couponID string) error {
 
 Her hassas akış için iş limitini (hesap, telefon numarası, kart veya gün başına) belirleyin ve sunucuda zorunlu kılın. Bunu rate limit, OTP gönderimleri arasında bekleme süresi, anonim akışlarda CAPTCHA veya proof-of-work ve olağandışı hacim için alarmlarla birleştirin.
 
-**Nasıl yakalanır:** Para harcatan veya değer veren akışları listeleyin ve "bir script bunu 10.000 kez ya da paralel olarak 50 kez yaparsa ne olur?" diye sorun. Sadece sıralı değil, eşzamanlı isteklerle de test edin.
+**Nasıl yakalanır:** Para harcatan veya değer veren akışları listeleyin ve "bir script bunu 10.000 kez ya da paralel olarak 50 kez yaparsa ne olur?" diye sorun. Sadece sıralı değil, concurrent isteklerle de test edin.
 
 ## Sunucu taraflı istek sahteciliği (SSRF)
 
 **Hata:** Sunucu, kullanıcının verdiği bir URL'i (webhook hedefi, görsel içe aktarma, link önizleme, HTML'den PDF) nereye bağlanabileceğini sınırlamadan çeker.
 
-**Neden tehlikeli:** Bu API7'dir. İstek ağınızın içinden çıkar; bu yüzden saldırganın erişemediği yerlere ulaşabilir: bulut metadata endpoint'i (kimlik bilgileri), veritabanı yönetim paneli, Docker veya Dokploy API'leri, RabbitMQ management, iç ağdaki diğer container'lar. Yönlendirmeler ve DNS hileleri basit bir hostname kontrolünü işe yaramaz hale getirir.
+**Neden tehlikeli:** Bu API7'dir. İstek ağınızın içinden çıkar; bu yüzden saldırganın erişemediği yerlere ulaşabilir: bulut metadata endpoint'i (kimlik bilgileri), veritabanı yönetim paneli, Docker veya Dokploy API'leri, RabbitMQ management, iç ağdaki diğer container'lar. Redirect'ler ve DNS hileleri basit bir hostname kontrolünü işe yaramaz hale getirir.
 
 ```go
 // ❌ Fetches anything, including http://127.0.0.1 and internal service names
@@ -347,9 +347,9 @@ func importImage(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
-Yukarıdaki helper'lar her özel aralığı kapsamaz (örneğin `100.64.0.0/10`); ağınızın kullandığı aralıkları ekleyin. Hedefler biliniyorsa (bir partner listesi), bunun yerine hostname allowlist'i kullanın. Çekilen ham gövdeyi veya hatayı asla istemciye döndürmeyin.
+Yukarıdaki helper'lar her özel aralığı kapsamaz (örneğin `100.64.0.0/10`); ağınızın kullandığı aralıkları ekleyin. Hedefler biliniyorsa (bir partner listesi), bunun yerine hostname allowlist'i kullanın. Çekilen ham body'yi veya hatayı asla istemciye döndürmeyin.
 
-**Nasıl yakalanır:** URL'i istek verisinden veya veritabanından gelen HTTP client'ları arayın. `localhost`, bir iç servis adı ve iç bir adrese yönlendiren bir URL ile test edin; hepsi başarısız olmalıdır. Bkz. [OWASP SSRF cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).
+**Nasıl yakalanır:** URL'i istek verisinden veya veritabanından gelen HTTP client'ları arayın. `localhost`, bir iç servis adı ve iç bir adrese redirect eden bir URL ile test edin; hepsi başarısız olmalıdır. Bkz. [OWASP SSRF cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).
 
 ## Yetersiz envanter yönetimi
 
@@ -391,7 +391,7 @@ Her API'nin, versiyonun, ortamın ve host'un bir listesini; sahibi ve emeklilik 
 
 **Hata:** Bir partnerden, ödeme sağlayıcısından veya başka bir iç servisten gelen veriye körü körüne güvenilir: timeout yok, status kontrolü yok, şema doğrulaması yok ve değerler sorgulara, HTML'e veya iş kararlarına akar.
 
-**Neden tehlikeli:** Bu API10'dur. Üçüncü taraf ele geçirilmiş, yanlış yapılandırılmış ya da sadece yavaşsa, sorun API'nize geçer: "güvenilir" alanlar üzerinden injection, kilitlenen bir istek havuzu, bir alan eksik olduğu için ödenmiş sayılan bir ödeme ya da API key'inizi başka bir host'a gönderen bir yönlendirme.
+**Neden tehlikeli:** Bu API10'dur. Üçüncü taraf ele geçirilmiş, yanlış konfigüre edilmiş ya da sadece yavaşsa, sorun API'nize geçer: "güvenilir" alanlar üzerinden injection, kilitlenen bir istek havuzu, bir alan eksik olduğu için ödenmiş sayılan bir ödeme ya da API key'inizi başka bir host'a gönderen bir redirect.
 
 ```ts
 // ❌ No timeout, no status check, no validation

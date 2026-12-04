@@ -12,8 +12,8 @@ saatler içinde bulur; bu yüzden bu varsayılanlar ilk deploy'dan itibaren öne
 
 ## Hızlı kontrol listesi
 
-- [ ] Veritabanları, Redis ve RabbitMQ'nun yayınlanmış portu yoktur ya da `127.0.0.1`'e bağlıdır; dışarıdan kontrol edilmiştir.
-- [ ] Firewall kuralları dışarıdan doğrulanır; Docker'ın yayınladığı portların `ufw`'yu atladığı bilinir.
+- [ ] Veritabanları, Redis ve RabbitMQ'nun publish edilmiş port'u yoktur ya da `127.0.0.1`'e bağlıdır; dışarıdan kontrol edilmiştir.
+- [ ] Firewall kuralları dışarıdan doğrulanır; Docker'ın publish ettiği port'ların `ufw`'yu atladığı bilinir.
 - [ ] Admin panellerine (Dokploy, RabbitMQ management, pgAdmin, Grafana) sadece VPN/SSH tüneli ya da IP allowlist ile, varsayılan olmayan bilgilerle erişilir.
 - [ ] SSH: sadece key ile giriş, root girişi yok, `sshd -T` ile kontrol edilmiş.
 - [ ] Container'lar root olmayan bir kullanıcıyla çalışır, asla `privileged` değildir ve Docker socket'ini mount etmez.
@@ -30,9 +30,9 @@ saatler içinde bulur; bu yüzden bu varsayılanlar ilk deploy'dan itibaren öne
 **Hata:** PostgreSQL, Redis veya RabbitMQ'ya bir `ports:` satırı eklenir ("laptop'tan bağlanabileyim diye") ve
 ekip bunu `ufw`'nun engellediğini varsayar.
 
-**Neden tehlikeli:** `"5432:5432"` portu `0.0.0.0` üzerinde, yani her arayüzde yayınlar. Docker yayınlanan portlar
-için kendi iptables kurallarını yazar ve bu trafik `ufw` kuralları değerlendirilmeden container'a yönlendirilir; yani
-`ufw deny 5432` onu engellemez. Ardından tarayıcılar varsayılan ve zayıf şifreleri dener; kimlik doğrulaması olmayan
+**Neden tehlikeli:** `"5432:5432"` portu `0.0.0.0` üzerinde, yani her arayüzde publish eder. Docker publish edilen portlar
+için kendi iptables kurallarını yazar ve bu trafik `ufw` kuralları değerlendirilmeden container'a route edilir; yani
+`ufw deny 5432` onu engellemez. Ardından tarayıcılar varsayılan ve zayıf şifreleri dener; authentication'ı olmayan
 bir Redis tam bir veri sızıntısıdır, çoğu zaman daha fazlasıdır. Aynısı RabbitMQ'nun AMQP portu ve Kafka için de
 geçerlidir.
 
@@ -90,7 +90,7 @@ altyapı değişikliğinden sonra kendi sunucunuzu başka bir makineden tarayın
 araçlar internetten erişilebilir; bazen varsayılan bilgilerle (`guest`/`guest`, `admin`/`admin`).
 
 **Neden tehlikeli:** Bu paneller uzaktan kumandadır. Dokploy sunucuya herhangi bir container deploy edebilir, bu da
-host'ta root demektir; pgAdmin'de veritabanı bilgileri vardır; RabbitMQ management mesaj okuyup yayınlayabilir. Zayıf
+host'ta root demektir; pgAdmin'de veritabanı bilgileri vardır; RabbitMQ management mesaj okuyup publish edebilir. Zayıf
 ya da varsayılan bir şifre veya panelin kendisindeki bir sonraki açık, saldırganın ihtiyacı olan tek şeydir.
 
 ```yaml
@@ -137,7 +137,7 @@ domain'ini deneyin; çoğu panel için login sayfasını görebiliyor olmanız b
 
 ## Şifreyle veya root ile SSH girişi
 
-**Hata:** VPS sağlayıcının varsayılanlarıyla kalır: root girişi açık, şifreyle kimlik doğrulama açık, bazen ilk
+**Hata:** VPS sağlayıcının varsayılanlarıyla kalır: root girişi açık, şifreyle authentication açık, bazen ilk
 root şifresi hâlâ kullanımda.
 
 **Neden tehlikeli:** Açık her SSH portu sürekli şifre tahmin trafiği alır. Zayıf veya başka yerde kullanılmış tek
@@ -160,7 +160,7 @@ AllowUsers deploy
 ```
 
 Önce sudo yetkili ve SSH key'li, root olmayan bir `deploy` kullanıcısı oluşturun; config'i `sudo sshd -t && sudo
-systemctl reload ssh` ile uygulayın ve yeni bir giriş çalışana kadar mevcut oturumu açık tutun. Kişi başına bir
+systemctl reload ssh` ile uygulayın ve yeni bir giriş çalışana kadar mevcut session'ı açık tutun. Kişi başına bir
 ed25519 key kullanın ve ayrılan kişilerin key'lerini silin. İsteğe bağlı olarak 22. portu sağlayıcı firewall'unda
 bilinen IP'lere kısıtlayın ya da SSH'a sadece VPN üzerinden ulaşın.
 
@@ -175,7 +175,7 @@ bazıları da "container istatistiklerini okumak için" `/var/run/docker.sock`'u
 **Neden tehlikeli:** Uygulamadaki bir uzaktan kod çalıştırma açığı container içinde root olarak çalışır; bu da
 container'dan kaçmayı ve kurcalamayı çok kolaylaştırır. `privileged: true` izolasyonun çoğunu kaldırır. Docker
 socket'ine erişim host'ta root demektir: onunla konuşabilen herkes `/`'yi mount eden bir container başlatabilir.
-Tek bir açıklı bağımlılık tüm sunucunun ele geçirilmesine dönüşür.
+Tek bir açıklı dependency tüm sunucunun ele geçirilmesine dönüşür.
 
 ```yaml
 # ❌ root user, full privileges, host control through the socket
@@ -216,9 +216,9 @@ okuması gerekiyorsa araya sadece ihtiyaç duyduğu endpoint'lere izin veren, sa
 `USER` yazılı bir gerekçe ister. `docker inspect --format '{{.Name}} {{.Config.User}}' $(docker ps -q)` root olarak
 çalışan container'ları (boş user) gösterir.
 
-## Eksik veya yanlış yapılandırılmış TLS
+## Eksik veya yanlış konfigüre edilmiş TLS
 
-**Hata:** Uygulama veya API düz HTTP üzerinden sunulur, HTTP yönlendirilmez, sertifikalar elle yenilenir (ve süresi
+**Hata:** Uygulama veya API düz HTTP üzerinden sunulur, HTTP redirect edilmez, sertifikalar elle yenilenir (ve süresi
 dolar) ya da servisler sunucular arasında düz bağlantıyla konuşur.
 
 **Neden tehlikeli:** TLS olmadan login istekleri, token'lar ve cookie'ler her ağdan açık metin olarak geçer ve yolda
@@ -247,12 +247,12 @@ labels:
   - traefik.http.middlewares.to-https.redirectscheme.scheme=https
 ```
 
-Dokploy'da domain'i HTTPS ve Let's Encrypt sağlayıcısıyla ekleyin, eşdeğer yapılandırmayı o üretir; resolver adı
+Dokploy'da domain'i HTTPS ve Let's Encrypt sağlayıcısıyla ekleyin, eşdeğer konfigürasyonu o üretir; resolver adı
 Traefik kurulumunuzla eşleşmelidir. Host'tan çıkan veritabanı bağlantılarında istemcide TLS zorunlu tutun
 (PostgreSQL için `sslmode=verify-full`). Tarayıcı tarafı header'lar (CSP ve diğerleri)
 [frontend-security](frontend-security.tr.md)'de anlatılır.
 
-**Nasıl yakalanır:** `curl -I http://api.example.com` yönlendirmelidir; `curl -I https://api.example.com`
+**Nasıl yakalanır:** `curl -I http://api.example.com` redirect etmelidir; `curl -I https://api.example.com`
 `strict-transport-security` göstermelidir. Sertifika bitiş tarihlerini izleyin ve kurulum değişikliklerinden sonra
 açık endpoint'leri harici bir TLS tarayıcısıyla test edin.
 
@@ -287,7 +287,7 @@ aws s3 cp "s3://example-backups/db/$LATEST" - \
 psql "$RESTORE_TEST_URL" -c "select count(*) from orders"
 ```
 
-Şifre çözme anahtarı production sunucusunda saklanmaz; sunucudaki bucket kimlik bilgileri yazabilir ama silemez (ya
+Şifre çözme key'i production sunucusunda saklanmaz; sunucudaki bucket kimlik bilgileri yazabilir ama silemez (ya
 da bucket'ta object lock / versioning açıktır). Dokploy'un S3 hedefine yaptığı dahili veritabanı yedekleri
 kullanılabilir; yine de hedefte şifreleme ve restore testi gerekir. Restore adımlarını bir runbook'ta tutun ve bir
 restore'un ne kadar sürdüğünü kaydedin.
@@ -395,7 +395,7 @@ services:
 
 Veritabanı ve OS için pay bırakın; PostgreSQL'in `max_connections` değerini ve uygulamanın pool boyutunu verdiğiniz
 belleğe göre ayarlayın. Dokploy'da limitleri her servisin gelişmiş (advanced) ayarlarından verin. İstek seviyesindeki
-limitler (rate limit, gövde boyutu) uygulamaya aittir, bkz. [api-vulnerabilities](api-vulnerabilities.tr.md).
+limitler (rate limit, body boyutu) uygulamaya aittir, bkz. [api-vulnerabilities](api-vulnerabilities.tr.md).
 
 **Nasıl yakalanır:** `docker stats --no-stream` kullanımı limitlerle birlikte gösterir (`LIMIT` host belleğine
 eşitse limit yoktur). Disk kullanımı ve bellek baskısı için alarm kurun; bkz.
@@ -451,7 +451,7 @@ done
 
 IP aralığı listesini güncel tutun (veya sunucunun hiç açık porta ihtiyaç duymaması için proxy'nin tunnel'ını, örneğin Cloudflare Tunnel'ı kullanın). Bütün public subdomain'leri proxy'leyin ya da başka bir sunucuya taşıyın, e-postaları bir mail sağlayıcısı üzerinden gönderin; eski IP public olduysa proxy'nin arkasına geçtikten sonra sunucunun IP'sini değiştirin. İstemci IP'sini proxy header'ından (`CF-Connecting-IP`) sadece istek proxy'nin aralıklarından geliyorsa okuyun. Docker'ın publish edilen portlarının `ufw`'yi atladığını unutmayın; bu dokümanın ilk bölümüne bakın.
 
-**Nasıl yakalanır:** Dışarıdan, sitenin `Host` header'ıyla doğrudan sunucunun IP'sine istek gönderin; zaman aşımına uğramalı veya reddedilmelidir.
+**Nasıl yakalanır:** Dışarıdan, sitenin `Host` header'ıyla doğrudan sunucunun IP'sine istek gönderin; timeout'a düşmeli veya reddedilmelidir.
 
 ## Kaynaklar
 

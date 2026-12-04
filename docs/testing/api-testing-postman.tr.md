@@ -4,7 +4,7 @@
 
 Postman ile API test etmeye dair uygulamalı, baştan sona bir rehber. Yanında çalıştırılabilir bir mock sunucu (REST + WebSocket), içe aktarılmaya hazır bir collection ve bir environment dosyası gelir; böylece aşağıdaki her örnek gerçekten çalıştırılabilir.
 
-Aynı mock sunucuyu [e2e-testing-playwright.tr.md](e2e-testing-playwright.tr.md) içindeki Playwright testleri de kullanır. Backend kodunun kendisinin nasıl test edildiği için [backend-testing.tr.md](backend-testing.tr.md), yük ve performans testleri için [load-testing.tr.md](load-testing.tr.md) dokümanına bakın. Aşağıda assertion'ı yapılan status kodları, hata formatı ve sayfalama [../api/rest/rest-api-design.tr.md](../api/rest/rest-api-design.tr.md) rehberine uyar.
+Aynı mock sunucuyu [e2e-testing-playwright.tr.md](e2e-testing-playwright.tr.md) içindeki Playwright testleri de kullanır. Backend kodunun kendisinin nasıl test edildiği için [backend-testing.tr.md](backend-testing.tr.md), yük ve performans testleri için [load-testing.tr.md](load-testing.tr.md) dokümanına bakın. Aşağıda assertion'ı yapılan status kodları, hata formatı ve pagination [../api/rest/rest-api-design.tr.md](../api/rest/rest-api-design.tr.md) rehberine uyar.
 
 ---
 
@@ -15,7 +15,7 @@ Tüm dosyalar [`examples/testing/postman`](https://github.com/gurkanucar/coding-
 | Dosya | Amaç |
 | --- | --- |
 | [`examples/server.js`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/examples/server.js) | Çalıştırılabilir mock REST + WebSocket API (Express + ws) |
-| [`examples/package.json`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/examples/package.json) | Bağımlılıklar (`express`, `ws`) ve başlatma script'leri |
+| [`examples/package.json`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/examples/package.json) | Dependency'ler (`express`, `ws`) ve başlatma script'leri |
 | [`postman-collection.json`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/postman-collection.json) | İçe aktarılabilir collection — Auth, Users, Items, testleriyle birlikte |
 | [`postman-environment.json`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/postman-environment.json) | İçe aktarılabilir environment — `baseUrl`, `wsUrl`, token'lar |
 
@@ -146,9 +146,9 @@ Bunlar **Tests** sekmesinde çalışır. Her `pm.test(name, fn)` **Test Results*
 
 ![Status 400 bekleyen Postman post-response script'i ve başarısız test sonucu: 400 status kodu beklenirken 200 geldi](images/postman-post-response-test.png)
 
-### Kimlik doğrulama ve token yönetimi
+### Authentication ve token yönetimi
 
-Sonraki request'lerin kimlik doğrulayabilmesi için token'ları alıp saklayın:
+Sonraki request'lerin authenticate olabilmesi için token'ları alıp saklayın:
 
 ```javascript
 const res = pm.response.json();
@@ -298,7 +298,7 @@ pm.test("User matches schema", function () {
 });
 ```
 
-### Sayfalama
+### Pagination
 
 ```javascript
 const res = pm.response.json();
@@ -581,7 +581,7 @@ if (msg.type === "tick") {
 }
 ```
 
-> Postman olay tabanlı protokoller için **Socket.IO** ve **MQTT** request tiplerini de destekler. Yukarıdaki ham WebSocket tipi en basitidir ve bu mock'a uyar.
+> Postman event tabanlı protokoller için **Socket.IO** ve **MQTT** request tiplerini de destekler. Yukarıdaki ham WebSocket tipi en basitidir ve bu mock'a uyar.
 
 ---
 

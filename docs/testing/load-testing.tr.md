@@ -25,11 +25,11 @@ Sorunun kaynağını (network, uygulama, DB) doğru tespit edebilmek için testl
    - **Amaç:** Veritabanı okuma performansını ölçmek.
 4. **Yazma odaklı DB testleri:**
    - **Endpoint:** `create` / `update`
-   - **Not:** Bu işlemler veritabanını en çok şişiren ve kilitlenmelere (lock) yol açabilen işlemlerdir. Dikkatli izlenmelidir.
+   - **Not:** Bu işlemler veritabanını en çok şişiren ve lock'lara yol açabilen işlemlerdir. Dikkatli izlenmelidir.
 5. **Karmaşık işlemler:**
    - İş mantığının yoğun olduğu (complex API) senaryolar en son test edilir.
 
-Test boyunca uygulamanın ve veritabanının CPU, bellek ve bağlantı havuzu kullanımı izlenir; metrikler ve dashboard'lar [../backend/observability.tr.md](../backend/observability.tr.md) içinde anlatılır. Sadece k6 çıktısına bakmak, darboğazın nerede olduğunu söylemez.
+Test boyunca uygulamanın ve veritabanının CPU, bellek ve connection pool kullanımı izlenir; metrikler ve dashboard'lar [../backend/observability.tr.md](../backend/observability.tr.md) içinde anlatılır. Sadece k6 çıktısına bakmak, darboğazın nerede olduğunu söylemez.
 
 ## 3. Kapasite planlama ve ölçeklendirme (scaling)
 
@@ -50,12 +50,12 @@ Yük testinin sonu yoktur; bu yüzden "sonsuz scale" yerine müşteri odaklı he
 Test sonuçlarına göre darboğaz veritabanındaysa şu adımlar izlenir:
 
 - **Execution plan analizi:** Yavaş sorguların `EXPLAIN ANALYZE` çıktılarına bakılır.
-- **Indexing:** Sorgu planına göre eksik indeksler tamamlanır.
-- **Caching (önbellekleme):**
-  - DB optimizasyonu ve indeksler yeterli performansı sağlıyorsa (anlık yük azsa) cache mekanizmasına gerek kalmayabilir.
+- **Indexing:** Sorgu planına göre eksik index'ler tamamlanır.
+- **Caching:**
+  - DB optimizasyonu ve index'ler yeterli performansı sağlıyorsa (anlık yük azsa) cache mekanizmasına gerek kalmayabilir.
   - Ancak 1000 TPS gibi yüksek yüklerde ve 50 ms altı yanıt süreleri için **cache** şarttır.
 
-Sorgu iyileştirme (N+1, indeks, sayfalama) [../backend/persistence-and-queries.tr.md](../backend/persistence-and-queries.tr.md), cache'in ne zaman ve nasıl kullanılacağı [../backend/caching-and-otp.tr.md](../backend/caching-and-otp.tr.md) içinde anlatılır.
+Sorgu iyileştirme (N+1, index, pagination) [../backend/persistence-and-queries.tr.md](../backend/persistence-and-queries.tr.md), cache'in ne zaman ve nasıl kullanılacağı [../backend/caching-and-otp.tr.md](../backend/caching-and-otp.tr.md) içinde anlatılır.
 
 ## 6. Yüzdelik değerler: p50, p90, p95, p99 ve max
 

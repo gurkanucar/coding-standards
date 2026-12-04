@@ -2,7 +2,7 @@
 
 [🇬🇧 English](project-layout.md) | 🇹🇷 Türkçe
 
-Bu doküman, [Proje Yapısı](../../architecture/project-structure.tr.md) dokümanındaki kuralların bir Spring Boot backend'inde nasıl göründüğünü gösterir. Kaynak, referans projedir: feature-first modüler monolit olarak düzenlenmiş, çok kiracılı (multi-tenant) bir Spring Boot 3 / JPA / MapStruct uygulaması. Ortak doküman kuralların *ne* olduğunu söyler; bu doküman onları uygulayan paketleri, sınıfları ve annotation'ları gösterir. Referans projede bulunan sapmalar da kurala çevrilerek eklenmiştir. Genel katman yapısı [Kod Yapısı ve Katmanlar](../code-structure.tr.md) dokümanında anlatılır; frontend tarafındaki karşılığı [Feature Paket Mimarisi](../../frontend/react/feature-architecture.tr.md) dokümanıdır.
+Bu doküman, [Proje Yapısı](../../architecture/project-structure.tr.md) dokümanındaki kuralların bir Spring Boot backend'inde nasıl göründüğünü gösterir. Kaynak, referans projedir: feature-first modüler monolit olarak düzenlenmiş, multi-tenant bir Spring Boot 3 / JPA / MapStruct uygulaması. Ortak doküman kuralların *ne* olduğunu söyler; bu doküman onları uygulayan paketleri, sınıfları ve annotation'ları gösterir. Referans projede bulunan sapmalar da kurala çevrilerek eklenmiştir. Genel katman yapısı [Kod Yapısı ve Katmanlar](../code-structure.tr.md) dokümanında anlatılır; frontend tarafındaki karşılığı [Feature Paket Mimarisi](../../frontend/react/feature-architecture.tr.md) dokümanıdır.
 
 ## Klasör yapısı
 
@@ -60,14 +60,14 @@ src/test/java/com/example/app/
 | --- | --- | --- | --- |
 | `controller/` | HTTP ↔ DTO, `@PreAuthorize`, `@Valid`, sonucu `ApiResponse` ile sarar | kendi `usecase/`, `model/`, `infra.response` | Service, repository veya finder inject etmek; iş kuralı içermek |
 | `usecase/` | Sınıf başına tek iş eylemi, tek public `execute`, sınıf seviyesinde `@Transactional` | kendi `repository/`, `finder/`, `service/`, `mapper/`; diğer feature'ların `finder/` ve `model/` paketleri | Başka feature'ın repository'sini veya use case'ini inject etmek; `ResponseEntity` döndürmek |
-| `finder/` | `requireById` ve diğer aramalar; her zaman kiracıya göre kapsamlı, feature'ın NOT_FOUND hatasını fırlatır | kendi `repository/`, `mapper/` | İş kuralı içermek veya veri yazmak |
+| `finder/` | `requireById` ve diğer aramalar; her zaman tenant'a göre kapsamlı, feature'ın NOT_FOUND hatasını fırlatır | kendi `repository/`, `mapper/` | İş kuralı içermek veya veri yazmak |
 | `service/` | Aynı feature'ın birden çok use case'inin kullandığı mantık (opsiyonel) | kendi `repository/` | Controller'lar veya diğer feature'lar tarafından inject edilmek |
 | `repository/` | Spring Data arayüzü + `specification/`; JPA sorgularına dokunan tek yer | `entity/`, `domain.shared` | İş kararı içermek |
-| `entity/` | Bu feature'ın JPA entity'leri; kiracı kolonu `workspaceId` | `domain.shared.entity`, kendi `enums/` | Başka feature'ın entity'sine `@ManyToOne`/`@ManyToMany` tutmak |
+| `entity/` | Bu feature'ın JPA entity'leri; tenant kolonu `workspaceId` | `domain.shared.entity`, kendi `enums/` | Başka feature'ın entity'sine `@ManyToOne`/`@ManyToMany` tutmak |
 | `model/dto`, `model/request` | Response DTO'ları, Bean Validation'lı request DTO'ları | `enums/` | JPA annotation'ı içermek |
-| `model/event` | Bu feature'ın yayınladığı event record'ları | hiçbir şey | Entity taşımak |
+| `model/event` | Bu feature'ın publish ettiği event record'ları | hiçbir şey | Entity taşımak |
 | `mapper/` | MapStruct: `toX`, `toXResponseDto`, `updateXFromRequest` | `entity/`, `model/` | Veri sorgulamak |
-| `exception/` | `XExceptionType` enum'ı: i18n anahtarı, HTTP status, kod | `infra.exception.model` | Mesajları sabit metin olarak tutmak |
+| `exception/` | `XExceptionType` enum'ı: i18n key'i, HTTP status, kod | `infra.exception.model` | Mesajları sabit metin olarak tutmak |
 | `listener/` | Başka bir feature'ın event'ine tepki verir, sadece kendi verisini değiştirir | kendi `repository/`, diğer feature'ların `model/event` paketi | Başka feature'ın repository'sini çağırmak |
 | `scheduler/` | `@Scheduled` giriş noktaları; işi bir use case'e devreder | kendi `usecase/` | İş mantığı içermek |
 
@@ -210,7 +210,7 @@ public UserRef requireWaiter(UUID userId) {
 
 **Feature'lar arası referanslar ID'dir.** Entity `@ManyToOne User` değil, `UUID waiterId` ya da ID'lerden oluşan bir ara tablo (`@ElementCollection Set<UUID> waiterIds`) tutar. Tek bir feature içindeki ilişkiler (fiş → fiş kalemleri) normal JPA ilişkisi olarak kalır.
 
-**Feature'lar arası yan etkiler outbox'taki event'ler üzerinden gider.** Bir use case'in on iki farklı feature'dan satır silmesi yerine, sahibi olan feature aynı transaction içinde bir event yazar; her feature kendi verisini temizler. `infra/outbox` içindeki relay yayınlanmamış satırları okur ve `ApplicationEventPublisher` ile dağıtır; handler'lar idempotent'tir. Detaylar: [Asenkron İşler, Zamanlayıcılar ve Mesajlaşma](../async-jobs-and-messaging.tr.md).
+**Feature'lar arası yan etkiler outbox'taki event'ler üzerinden gider.** Bir use case'in on iki farklı feature'dan satır silmesi yerine, sahibi olan feature aynı transaction içinde bir event yazar; her feature kendi verisini temizler. `infra/outbox` içindeki relay publish edilmemiş satırları okur ve `ApplicationEventPublisher` ile dağıtır; handler'lar idempotent'tir. Detaylar: [Asenkron İşler, Scheduler ve Mesajlaşma](../async-jobs-and-messaging.tr.md).
 
 ```java
 // domain/workspace/usecase/DeleteWorkspaceUseCase.java
@@ -253,7 +253,7 @@ Composition root, component scanning ile `Application.java` ve `infra/config` i�
 
 ## Hatalar ve cevaplar
 
-Her feature hatalarını tek bir enum'da tanımlar. i18n anahtarı isteğin `Accept-Language` header'ına göre çözülür (`messages.properties`, `messages_tr.properties`); böylece aynı kod yerelleştirilmiş bir mesajla döner.
+Her feature hatalarını tek bir enum'da tanımlar. i18n key'i isteğin `Accept-Language` header'ına göre çözülür (`messages.properties`, `messages_tr.properties`); böylece aynı kod yerelleştirilmiş bir mesajla döner.
 
 ```java
 @Getter
@@ -309,14 +309,14 @@ public record ApiResponse<T>(T data, Object meta) {
 }
 ```
 
-`BaseFilterRequest.toPageable()`, 1'den başlayan `page` değerini Spring'in 0'dan başlayan indeksine çevirir ve sayfalamanın deterministik olması için sıralamanın sonuna `id` ekler. Dosya export'larında use case bir `ExportFile(filename, contentType, bytes)` döndürür; indirme cevabını controller oluşturur.
+`BaseFilterRequest.toPageable()`, 1'den başlayan `page` değerini Spring'in 0'dan başlayan indeksine çevirir ve pagination'ın deterministik olması için sıralamanın sonuna `id` ekler. Dosya export'larında use case bir `ExportFile(filename, contentType, bytes)` döndürür; indirme cevabını controller oluşturur.
 
-> **Kaynak projede:** başarılı cevaplar `ApiResponseWrapper { success, status, message, data, page }`, hatalar `ApiError { success, status, traceId, message, businessErrorCode, validationErrors }` kullanır; validation hataları 400 döner, sayfalama 0'dan başlar ve `sortBy`/`sortDir` ile `startDate`/`endDate` kullanır. Yapı (tek handler, feature başına enum, i18n anahtarları) aynıdır; yeni kod yukarıdaki REST rehberi formatına uyar.
+> **Kaynak projede:** başarılı cevaplar `ApiResponseWrapper { success, status, message, data, page }`, hatalar `ApiError { success, status, traceId, message, businessErrorCode, validationErrors }` kullanır; validation hataları 400 döner, pagination 0'dan başlar ve `sortBy`/`sortDir` ile `startDate`/`endDate` kullanır. Yapı (tek handler, feature başına enum, i18n key'leri) aynıdır; yeni kod yukarıdaki REST rehberi formatına uyar.
 
-## Kiracılık (tenancy)
+## Tenancy
 
-- Kiracı her istekte bir kez `TenantContext.currentWorkspaceId()` ile çözülür: token'dan ya da workspace değiştirmesine izin verilen roller için `X-Workspace-Id` header'ından; her durumda token'a göre doğrulanır. Asla URL'den veya request body'den gelmez.
-- Kiracıya bağlı her entity'nin `UUID workspaceId` kolonu ve `workspace_id` ile başlayan bir index'i vardır. Her zaman ebeveyni üzerinden yüklenen alt satırlar (fiş kalemleri) ebeveynin kapsamını devralır.
+- Tenant her istekte bir kez `TenantContext.currentWorkspaceId()` ile çözülür: token'dan ya da workspace değiştirmesine izin verilen roller için `X-Workspace-Id` header'ından; her durumda token'a göre doğrulanır. Asla URL'den veya request body'den gelmez.
+- Tenant'a bağlı her entity'nin `UUID workspaceId` kolonu ve `workspace_id` ile başlayan bir index'i vardır. Her zaman ebeveyni üzerinden yüklenen alt satırlar (fiş kalemleri) ebeveynin kapsamını devralır.
 - Use case'in çağırdığı her repository metodu workspace'i parametre olarak alır: `findByIdAndWorkspaceId`, `existsByWorkspaceIdAndName`, `deleteByWorkspaceId`. Düz `findById` sadece workspace'i kontrol eden bir finder içinde kullanılır.
 - Her liste Specification'ı `BaseSpecification.byWorkspaceId(...)` ile başlar.
 - Başka bir workspace'teki kayıt, feature'ın kendi NOT_FOUND hatasıyla cevaplanır; böylece cevap kaydın var olduğunu açığa çıkarmaz.
@@ -324,7 +324,7 @@ public record ApiResponse<T>(T data, Object meta) {
 
 ## Sınırların zorlanması
 
-Referans projede otomatik bir sınır kontrolü yoktur. **Önerilen:** CI'da diğer testlerle birlikte çalışan (`./mvnw -B verify`) bir ArchUnit testi. Test bağımlılığını ekleyin:
+Referans projede otomatik bir sınır kontrolü yoktur. **Önerilen:** CI'da diğer testlerle birlikte çalışan (`./mvnw -B verify`) bir ArchUnit testi. Test dependency'sini ekleyin:
 
 ```xml
 <dependency>
@@ -403,10 +403,10 @@ Kullanılan static import'lar: `ArchRuleDefinition.classes/noClasses`, `JavaClas
 ## Yeni bir feature eklemek
 
 1. Yukarıdaki iskeletle `domain/<feature>/` paketini oluşturun; ihtiyacınız olmayan opsiyonel klasörleri eklemeyin.
-2. `workspace_id`, unique constraint'ler ve `workspace_id` ile başlayan bir index içeren `V<n>__create_<table>.sql` Flyway migration'ını yazın. Bkz. [Kalıcılık ve Sorgu Performansı](../persistence-and-queries.tr.md).
+2. `workspace_id`, unique constraint'ler ve `workspace_id` ile başlayan bir index içeren `V<n>__create_<table>.sql` Flyway migration'ını yazın. Bkz. [Persistence ve Sorgu Performansı](../persistence-and-queries.tr.md).
 3. `BaseEntity`'den türeyen, `UUID id` ve `UUID workspaceId` alanlarına sahip entity; diğer feature'lara referanslar ID olarak.
 4. Workspace'e göre kapsamlı metotlarla `XRepository extends BaseJpaRepository<X, UUID>`; `XSpecification extends BaseSpecification`.
-5. En az `X_NOT_FOUND` içeren `XExceptionType`; anahtarları `messages.properties` ve `messages_tr.properties` dosyalarına ekleyin.
+5. En az `X_NOT_FOUND` içeren `XExceptionType`; key'leri `messages.properties` ve `messages_tr.properties` dosyalarına ekleyin.
 6. Workspace'e göre kapsamlı `XFinder.requireById`; feature'lar arası metotları sadece başka bir feature ihtiyaç duyduğunda ve DTO döndürecek şekilde ekleyin.
 7. `model/` içinde request/response DTO'ları, `XFilterRequest extends BaseFilterRequest`, `toX`, `toXResponseDto`, `updateXFromRequest` metotlarıyla `XMapper`.
 8. Her eylem için bir `<Verb><Entity>UseCase`; sınıf seviyesinde `@Transactional` (okumalar için `readOnly = true`), tek public `execute`.
@@ -425,7 +425,7 @@ Kullanılan static import'lar: `ArchRuleDefinition.classes/noClasses`, `JavaClas
 | Entity / tablo | tekil sınıf, çoğul snake_case tablo | `Area` / `areas`, `area_waiters` |
 | DTO'lar | `<Entity>ResponseDto`, `Create<Entity>Request`, `Update<Entity>Request`, `<Entity>FilterRequest` | `AreaResponseDto`, `AreaFilterRequest` |
 | Mapper metotları | `to<Entity>`, `to<Entity>ResponseDto`, `update<Entity>FromRequest` | `toAreaResponseDto` |
-| Hata enum'ı / kod / anahtar | `<Entity>ExceptionType`, `SCREAMING_SNAKE_CASE`, `error.<feature>.<snake_case>` | `AREA_NAME_EXISTS`, `error.area.name_exists` |
+| Hata enum'ı / kod / key | `<Entity>ExceptionType`, `SCREAMING_SNAKE_CASE`, `error.<feature>.<snake_case>` | `AREA_NAME_EXISTS`, `error.area.name_exists` |
 | Event / listener | geçmiş zamanlı record, `<Feature><Event>Listener` | `WorkspaceDeleted`, `AreaWorkspaceDeletedListener` |
 | Scheduler | `scheduler/` içinde `<What>Scheduler` | `RefreshTokenCleanupScheduler`, `OfferExpiryScheduler` |
 | Test | aynı paket yapısında `<Class>Test` | `CreateAreaUseCaseTest` |
@@ -438,10 +438,10 @@ Bunlar referans projede bulunan kalıplardır; yeni ve refactor edilen kod için
 - **Başka bir feature'ın repository'sini veya use case'ini inject etmeyin.** Bir silme use case'i, workspace verisini kaldırmak için diğer feature'lardan on ikiden fazla repository inject eder; başka use case'ler de başka bir feature'ın service'ini çağırır. Okumalar için o feature'ın finder'ını, yan etkiler için bir outbox event'ini kullanın.
 - **Use case olmayan sınıfları `usecase/` içine koymayın.** Finder'lar `finder/`, scheduler ve sweeper'lar `scheduler/`, birden çok use case'in kullandığı builder ve yardımcılar `service/` paketine gider. `usecase/` sadece `*UseCase` sınıflarını içerir ve her birinin tek public metodu `execute`'tur.
 - **Use case'ten `ResponseEntity` döndürmeyin.** Export use case'leri bir `ExportFile` döndürür; HTTP controller'da kalır.
-- **Kiracıya üç farklı şekilde referans vermeyin.** Proje `@ManyToOne Workspace`, `UUID workspaceId` kolonu ve başka bir feature'ın entity'si üzerinden devralınan kapsamı (ürün → stok grubu → workspace) karıştırır. Kiracıya bağlı her kök entity'de `UUID workspaceId` kolonu kullanın.
+- **Tenant'a üç farklı şekilde referans vermeyin.** Proje `@ManyToOne Workspace`, `UUID workspaceId` kolonu ve başka bir feature'ın entity'si üzerinden devralınan kapsamı (ürün → stok grubu → workspace) karıştırır. Tenant'a bağlı her kök entity'de `UUID workspaceId` kolonu kullanın.
 - **Başka bir feature'ın entity'sine ilişki map'lemeyin.** Bir alan (area) üzerindeki `@ManyToMany Set<User>` iki feature'ın tablolarını birbirine bağlar; bunun yerine ID'leri saklayın.
 - **"Başka workspace" durumunu ayrı bir hata koduyla cevaplamayın.** Ayrı bir `CROSS_WORKSPACE` kodu, çağırana ID'nin başka bir yerde var olduğunu söyler; feature'ın NOT_FOUND hatasını döndürün.
-- **infra'nın feature iç yapısını import etmesine izin vermeyin.** Realtime sınıfları bir feature'ın DTO'sunu ve anahtar yardımcılarını import eder; security sınıfları repository'leri doğrudan kullanır. Infra generic girdi alır; sadece listelenen istisnalar bir feature'ın finder'ını kullanabilir.
-- **Hiçbir profilde `ddl-auto: update` kullanmayın.** Şema Flyway migration'larından gelir, Hibernate sadece doğrular (`ddl-auto: validate`). Bkz. [Kalıcılık ve Sorgu Performansı](../persistence-and-queries.tr.md).
+- **infra'nın feature iç yapısını import etmesine izin vermeyin.** Realtime sınıfları bir feature'ın DTO'sunu ve key yardımcılarını import eder; security sınıfları repository'leri doğrudan kullanır. Infra generic girdi alır; sadece listelenen istisnalar bir feature'ın finder'ını kullanabilir.
+- **Hiçbir profilde `ddl-auto: update` kullanmayın.** Şema Flyway migration'larından gelir, Hibernate sadece doğrular (`ddl-auto: validate`). Bkz. [Persistence ve Sorgu Performansı](../persistence-and-queries.tr.md).
 - **`.env` dosyalarını commit etmeyin.** Sadece yer tutucu değerler içeren `*.env.example` takip edilir; gerçek değerler deployment'ın secret store'unda durur. Bkz. [Secret'lar ve Konfigürasyon](../../security/secrets-and-configuration.tr.md).
 - **Testleri atlayan bir pipeline'dan yayına çıkmayın.** Build, image oluşturulmadan önce `./mvnw -B verify` (unit, integration ve `ArchitectureTest`) çalıştırır; image build'in kendisi bundan sonra `-DskipTests` kullanabilir. Bkz. [Konfigürasyon ve Deployment](../configuration-and-deployment.tr.md).

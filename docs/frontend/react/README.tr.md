@@ -4,10 +4,10 @@
 
 Vite ve TypeScript ile geliştirilen React uygulamaları için standartlar. Bu sırayla okunması önerilir.
 
-## Kurulum ve yapılandırma
+## Kurulum ve konfigürasyon
 
 1. [Proje Kurulumu](project-setup.tr.md)
-2. [Ortam Yapılandırması](environment-configuration.tr.md)
+2. [Environment Konfigürasyonu](environment-configuration.tr.md)
 3. [Uygulama Versiyonu](app-version.tr.md)
 4. [Proje Yapısı ve Path Alias'ları](project-structure-and-path-aliases.tr.md)
 5. [Marka ve Favicon'lar](branding-and-favicons.tr.md)

@@ -9,12 +9,12 @@ Bu rehber, hangi dilde veya framework'te yazılırsa yazılsın, bir HTTP/JSON A
 Rehber sekiz ilkeye dayanır:
 
 1. **Sözleşme önerilir.** API'nin bir OpenAPI sözleşmesi olması önerilir ama zorunlu değildir. Sözleşme önce yazılabilir (contract-first) ya da koddan üretilebilir (code-first). Sözleşme varsa gerçek davranışla aynı olmalıdır (bölüm 15).
-2. **HTTP'nin kendi anlamını kullan.** Başarı ve hata status koduyla, önbellek ETag ile, tekrar güvenliği metotla ifade edilir. Bunlar body içinde yeniden icat edilmez.
-3. **Tutarlılık zekâdan önemlidir.** Aynı problem her endpoint'te aynı şekilde çözülür: aynı zarf, aynı hata formatı, aynı sayfalama, aynı isimlendirme.
+2. **HTTP'nin kendi anlamını kullan.** Başarı ve hata status koduyla, cache ETag ile, tekrar güvenliği metotla ifade edilir. Bunlar body içinde yeniden icat edilmez.
+3. **Tutarlılık zekâdan önemlidir.** Aynı problem her endpoint'te aynı şekilde çözülür: aynı zarf, aynı hata formatı, aynı pagination, aynı isimlendirme.
 4. **Makine için kod, insan için mesaj.** Her hata ve uyarının sabit bir `code` alanı vardır. İstemci mantığı bu koda dayanır; metin sadece gösterim içindir.
-5. **Sınırsız hiçbir şey yoktur.** Her liste sayfalanır ya da yapısal bir üst sınıra sahiptir; her dosyanın, her toplu işlemin bir limiti vardır. Verinin tamamı gerekiyorsa amaca özel ayrı bir endpoint açılır (bölüm 7).
-6. **Doğrulanmamış girdi yoktur.** İstekteki her alan (gövde, query, path, header) sunucuda, tipine ve iş kuralına uygun sınırlarla doğrulanır. Doğrulanmadan içeri giren alan kalmaz (bölüm 9).
-7. **Sızdırma.** Hatalar iç yapıyı (stack trace, SQL, başka kiracının verisinin varlığı) dışarı vermez.
+5. **Sınırsız hiçbir şey yoktur.** Her listede pagination ya da yapısal bir üst sınır vardır; her dosyanın, her batch işlemin bir limiti vardır. Verinin tamamı gerekiyorsa amaca özel ayrı bir endpoint açılır (bölüm 7).
+6. **Doğrulanmamış girdi yoktur.** İstekteki her alan (body, query, path, header) sunucuda, tipine ve iş kuralına uygun sınırlarla doğrulanır. Doğrulanmadan içeri giren alan kalmaz (bölüm 9).
+7. **Sızdırma.** Hatalar iç yapıyı (stack trace, SQL, başka tenant'ın verisinin varlığı) dışarı vermez.
 8. **Geriye uyumluluk önerilir.** Yayımlanmış bir sözleşmeyi kırmak yerine genişletmek tercih edilir. Kırıcı değişiklik gerekiyorsa bilinçli yapılır; ne zaman yeni versiyon gerektiği bölüm 14'te anlatılır.
 
 **Bu rehberdeki kelimeler:** *Zorunlu* yazan kurallara istisnasız uyulur. *Önerilir* yazan kurallardan ancak gerekçesi yazılı olarak sapılabilir.
@@ -45,11 +45,11 @@ POST /orders/42/cancel
 POST /orders/42/ship
 ```
 
-`PATCH /orders/42 { "status": "SHIPPED" }` kullanılmaz. Her geçişin kendine ait yetki kuralı, ön koşulu, isteğe bağlı gövdesi (iptal gerekçesi gibi) ve yan etkisi (mail, stok, muhasebe kaydı) vardır. Bunları tek bir `status` alanının arkasına saklamak hem yetkilendirmeyi hem de sözleşmeyi bulanıklaştırır.
+`PATCH /orders/42 { "status": "SHIPPED" }` kullanılmaz. Her geçişin kendine ait yetki kuralı, ön koşulu, isteğe bağlı body'si (iptal gerekçesi gibi) ve yan etkisi (mail, stok, muhasebe kaydı) vardır. Bunları tek bir `status` alanının arkasına saklamak hem authorization'ı hem de sözleşmeyi bulanıklaştırır.
 
 **Kaynak olmayan işlemler:** Hesaplama veya arama gibi bir kaynağa bağlanmayan işlemler fiil isimli bir kök yol alır ve `POST` kullanır: `POST /price-quotes`, `POST /search`. Mümkünse işlem bir kaynak olarak modellenir: "fiyat hesapla" yerine "fiyat teklifi oluştur".
 
-**Kiracı (tenant) bilgisi URL'de yer almaz.** Kullanıcının hangi şirkete ait olduğu token'dan okunur. `/companies/5/orders` gibi bir yapı, başka bir şirketin ID'sini deneme kapısı açar.
+**Tenant bilgisi URL'de yer almaz.** Kullanıcının hangi şirkete ait olduğu token'dan okunur. `/companies/5/orders` gibi bir yapı, başka bir şirketin ID'sini deneme kapısı açar.
 
 ## 3. HTTP metotları
 
@@ -69,7 +69,7 @@ Her metodun anlamı sabittir; istemciler, proxy'ler ve retry mekanizmaları bu a
 
 - Gönderilmeyen alan değişmez.
 - `null` gönderilen alan temizlenir.
-- Boş gövde (`{}`) 422 döner; sözleşmede `minProperties: 1` ile belirtilir.
+- Boş body (`{}`) 422 döner; sözleşmede `minProperties: 1` ile belirtilir.
 
 ```http
 PATCH /orders/42
@@ -81,9 +81,9 @@ If-Match: "7"
 
 Bu istek `note` alanını temizler, adresin sadece `line2` alanını günceller ve diğer her şeye dokunmaz.
 
-**DELETE idempotent davranır.** Önerilen davranış, zaten silinmiş bir kaydı tekrar silmeye çalışan isteğe 404 dönmektir; ama ikinci çağrı hiçbir şeyi bozmaz. "Oturumu kapat" veya "bildirimi okundu yap" gibi işlemler ise her zaman 204 döner; işlem zaten yapılmış olsa bile.
+**DELETE idempotent davranır.** Önerilen davranış, zaten silinmiş bir kaydı tekrar silmeye çalışan isteğe 404 dönmektir; ama ikinci çağrı hiçbir şeyi bozmaz. "Session'ı kapat" veya "bildirimi okundu yap" gibi işlemler ise her zaman 204 döner; işlem zaten yapılmış olsa bile.
 
-**GET hiçbir şeyi değiştirmez.** Bir GET isteği kayıt oluşturmaz, sayaç artırmaz, durum değiştirmez. Tarayıcılar, crawler'lar ve önbellekler GET'i istedikleri kadar tekrarlayabilir.
+**GET hiçbir şeyi değiştirmez.** Bir GET isteği kayıt oluşturmaz, sayaç artırmaz, durum değiştirmez. Tarayıcılar, crawler'lar ve cache'ler GET'i istedikleri kadar tekrarlayabilir.
 
 ## 4. Status kodları
 
@@ -98,27 +98,27 @@ Status kodu hatanın **kategorisini** söyler; hatanın kendisini body'deki `cod
 
 | Kod | Ne zaman |
 | --- | --- |
-| 200 OK | Başarılı okuma, güncelleme veya action (gövdeyle) |
+| 200 OK | Başarılı okuma, güncelleme veya action (body ile) |
 | 201 Created | Kayıt oluşturuldu; `Location` header'ı ve oluşturulan kayıt döner |
-| 202 Accepted | İş kuyruğa alındı, henüz bitmedi; `Location` ile takip edilir |
-| 204 No Content | Başarılı, dönecek gövde yok |
-| 302 Found | Dosya indirme; imzalı depolama URL'ine yönlendirme |
+| 202 Accepted | İş queue'ya alındı, henüz bitmedi; `Location` ile takip edilir |
+| 204 No Content | Başarılı, dönecek body yok |
+| 302 Found | Dosya indirme; imzalı storage URL'ine redirect |
 | 304 Not Modified | `If-None-Match` eşleşti, veri değişmedi |
 | 400 Bad Request | İstek ayrıştırılamadı: bozuk JSON, yanlış tipte query parametresi, sınır dışı `size`, bilinmeyen sıralama alanı |
 | 401 Unauthorized | Kimlik yok, geçersiz ya da süresi dolmuş |
 | 402 Payment Required | Plan veya ücret limiti (isteğe bağlı; 403 de seçilebilir, yeter ki tutarlı olsun) |
 | 403 Forbidden | Kimlik doğru ama bu işlem için yetki yok |
-| 404 Not Found | Kaynak yok **veya kullanıcının görmeye yetkisi olmayan bir kiracıya ait** |
+| 404 Not Found | Kaynak yok **veya kullanıcının görmeye yetkisi olmayan bir tenant'a ait** |
 | 405 Method Not Allowed | Yol var ama bu metodu desteklemiyor; `Allow` header'ı döner |
 | 409 Conflict | Veri doğru ama kaynağın şu anki durumu işleme izin vermiyor |
 | 410 Gone | Kaynak vardı ama artık kullanılamaz (süresi dolmuş link, davet, export) |
 | 412 Precondition Failed | `If-Match` eşleşmedi; kayıt siz okuduktan sonra değişmiş |
-| 413 / 415 | Dosya veya gövde çok büyük / desteklenmeyen içerik tipi |
+| 413 / 415 | Dosya veya body çok büyük / desteklenmeyen içerik tipi |
 | 422 Unprocessable Content | JSON geçerli ama doğrulamaya veya iş kuralına uymuyor |
 | 428 Precondition Required | Bu işlem için `If-Match` zorunlu ama gönderilmedi |
 | 429 Too Many Requests | Rate limit veya kota; `Retry-After` header'ı döner |
 | 500 Internal Server Error | Beklenmeyen hata; sadece `traceId` döner |
-| 502 / 503 / 504 | Bağımlı servis hatası / geçici olarak kullanılamaz (`Retry-After` ile) / zaman aşımı |
+| 502 / 503 / 504 | Bağımlı servis hatası / geçici olarak kullanılamaz (`Retry-After` ile) / timeout |
 
 ### Business hataları için karar ağacı
 
@@ -136,18 +136,18 @@ Pratikte business hatalarının neredeyse tamamı 403, 409 ve 422 kategorilerine
 
 ### Sık karıştırılan çiftler
 
-**400 ile 422:** Gövde veya parametre ayrıştırılamıyorsa (bozuk JSON, sayı beklenen yerde metin, `size=500`) 400 döner. Ayrıştırıldı ama içerik kurala uymuyorsa (zorunlu alan eksik, tutar negatif, tarih geçmişte) 422 döner. Ayrımın faydası: 400 genelde istemci kodunda bir hatadır, 422 ise kullanıcıya form üzerinde gösterilecek bir durumdur.
+**400 ile 422:** Body veya parametre ayrıştırılamıyorsa (bozuk JSON, sayı beklenen yerde metin, `size=500`) 400 döner. Ayrıştırıldı ama içerik kurala uymuyorsa (zorunlu alan eksik, tutar negatif, tarih geçmişte) 422 döner. Ayrımın faydası: 400 genelde istemci kodunda bir hatadır, 422 ise kullanıcıya form üzerinde gösterilecek bir durumdur.
 
 **409 ile 422:** Soru "veri mi yanlış, zamanlama mı?" Siparişi iptal etmek isteyen kullanıcının isteği doğrudur ama sipariş kargoya verilmişse 409 alır. Aynı kullanıcı geçmiş bir teslim tarihi gönderirse, zamanı ne olursa olsun 422 alır.
 
 **401 ile 403:** 401 "seni tanımıyorum", 403 "seni tanıyorum ama izin vermiyorum" demektir. 401 alan istemci token yeniler veya giriş ekranına yönlendirir; 403 alan istemci tekrar denemez.
 
-**403 ile 404:** Kullanıcının bir kaynağın **varlığını bilmemesi** gerekiyorsa (başka kiracının verisi) 404 döner. Varlığını görebiliyor ama üzerinde işlem yapamiyorsa 403 döner.
+**403 ile 404:** Kullanıcının bir kaynağın **varlığını bilmemesi** gerekiyorsa (başka tenant'ın verisi) 404 döner. Varlığını görebiliyor ama üzerinde işlem yapamiyorsa 403 döner.
 
 ### Yasaklar
 
 - **Uydurma status kodu kullanılmaz** (460, 499, 7xx). HTTP sadece 100–599 aralığını tanımlar. Bilinmeyen kodlar bazı istemcilerde exception fırlatır, bazılarında başarılı sayılır. Gateway'ler bu kodları 502'ye çevirebilir ve monitoring hata oranını yanlış hesaplar.
-- **`200` ile birlikte `{ "success": false }` dönülmez.** Önbellek, retry, log ve kod üreticilerin hepsi bu isteği başarılı sanır.
+- **`200` ile birlikte `{ "success": false }` dönülmez.** Cache, retry, log ve kod üreticilerin hepsi bu isteği başarılı sanır.
 - **Her şey için 400 dönülmez.** Yanlış sayılmaz ama istemciye hiç bilgi vermez.
 
 ## 5. Başarılı response yapısı
@@ -157,7 +157,7 @@ Başarılı her cevap aynı zarfı kullanır: `{ "data": ..., "meta": ... }`. Ha
 | Alan | Zorunlu | İçerik |
 | --- | --- | --- |
 | `data` | Evet | Tekil kayıt (nesne), liste (dizi) ya da işlem sonucu |
-| `meta` | Hayır | Sayfalama bilgisi, toplamlar, rapor üretim zamanı, `notice` |
+| `meta` | Hayır | Pagination bilgisi, toplamlar, rapor üretim zamanı, `notice` |
 | `meta.notice` | Hayır | İstemcinin kendi başına bilemeyeceği tek bir uyarı veya bilgi mesajı |
 
 ### Tekil kayıt
@@ -222,16 +222,16 @@ POST /orders/42/confirm
 
 | Alan | Açıklama |
 | --- | --- |
-| `code` | Zorunlu, sabit. İstemci i18n anahtarı olarak kullanır. |
+| `code` | Zorunlu, sabit. İstemci i18n key'i olarak kullanır. |
 | `level` | `INFO`, `WARNING` veya `SUCCESS`. Hata için notice kullanılmaz; hata 4xx/5xx döner. |
 | `message` | `Accept-Language` header'ına göre çevrilmiş varsayılan metin. İstemci kendi çevirisini bulamazsa bunu gösterir. |
 | `field` | İsteğe bağlı; mesajın bağlı olduğu alanın JSON yolu. |
 
 **Bir cevapta en fazla bir mesaj olur.** Kullanıcıya aynı anda birden fazla mesaj göstermek pratikte işe yaramaz; arayüzde tek bir toast veya uyarı kutusu vardır. Birden fazla durum oluşursa sunucu en önemlisini seçer: `WARNING`, `INFO`'dan önce gelir. Diğer bilgiler gerekiyorsa mesaj olarak değil, `data` içinde alan olarak döner (örneğin `"invoiceEmailStatus": "QUEUED"`).
 
-### Kısmi başarı (toplu işlemler)
+### Kısmi başarı (batch işlemler)
 
-Toplu işlemde her kalem ayrı değerlendirilir. HTTP cevabı **200** olur ve her kalemin sonucu ayrı ayrı döner. 207 Multi-Status, WebDAV'a ait olduğu için kullanılmaz.
+Batch işlemde her kalem ayrı değerlendirilir. HTTP cevabı **200** olur ve her kalemin sonucu ayrı ayrı döner. 207 Multi-Status, WebDAV'a ait olduğu için kullanılmaz.
 
 ```json
 {
@@ -248,7 +248,7 @@ Toplu işlemde her kalem ayrı değerlendirilir. HTTP cevabı **200** olur ve he
 
 Buradaki `success` alanı bir istisnadır: tek bir HTTP cevabı birden fazla işlemi taşıdığı için her kalemin sonucunu ayrıca belirtmek gerekir.
 
-### Gövdesiz cevaplar
+### Body'siz cevaplar
 
 - **204:** silme, "okundu işaretle", çıkış gibi dönecek verisi olmayan işlemler.
 - **Güncelleme ve action'lar** güncel kaydı `data` içinde döner (200). Böylece istemci ek bir GET yapmadan ekranı güncelleyebilir.
@@ -332,7 +332,7 @@ Content-Type: application/problem+json
 
 ### Hata kodu kataloğu
 
-Hata kodları dağınık sabitler olarak değil, tek bir katalog dosyasında tutulur (örneğin `errors.yaml`). Sunucu tarafındaki enum'lar ve istemcinin i18n anahtarları bu dosyadan üretilir. Böylece "bu hata hangi status'la dönüyordu?" sorusunun tek bir cevabı olur.
+Hata kodları dağınık sabitler olarak değil, tek bir katalog dosyasında tutulur (örneğin `errors.yaml`). Sunucu tarafındaki enum'lar ve istemcinin i18n key'leri bu dosyadan üretilir. Böylece "bu hata hangi status'la dönüyordu?" sorusunun tek bir cevabı olur.
 
 | code | status | Varsayılan mesaj | İstemci ne yapar |
 | --- | --- | --- | --- |
@@ -364,7 +364,7 @@ Hata kodları dağınık sabitler olarak değil, tek bir katalog dosyasında tut
 - İstemci önce kendi i18n dosyasında `code` karşılığına bakar; bulamazsa sunucudan gelen metni gösterir.
 - `code` ve `field` alanları hiçbir zaman çevrilmez.
 
-## 7. Listeler: sayfalama, filtreleme, sıralama
+## 7. Listeler: pagination, filtreleme, sıralama
 
 Her liste endpoint'i üç stratejiden birini kullanır. Strateji, listenin **büyüyebileceği üst sınıra** ve arayüzün ihtiyacına göre seçilir.
 
@@ -372,9 +372,9 @@ Her liste endpoint'i üç stratejiden birini kullanır. Strateji, listenin **bü
 | --- | --- | --- |
 | Offset | Sayfa numarası ve toplam kayıt sayısı gereken yönetim tabloları | Siparişler, müşteriler, ürünler |
 | Cursor | Sürekli yeni kayıt eklenen akışlar veya toplam sayımın pahalı olduğu büyük tablolar | Bildirimler, yorumlar, aktivite geçmişi, audit log |
-| Sayfalamasız | Yapısal bir üst sınırı olan küçük listeler ve verinin tamamının gerektiği amaca özel endpoint'ler | Kategoriler, para birimleri, bir siparişin kalemleri, dropdown seçenekleri, haritadaki mağazalar |
+| Pagination'sız | Yapısal bir üst sınırı olan küçük listeler ve verinin tamamının gerektiği amaca özel endpoint'ler | Kategoriler, para birimleri, bir siparişin kalemleri, dropdown seçenekleri, haritadaki mağazalar |
 
-### Offset sayfalama
+### Offset pagination
 
 ```http
 GET /orders?page=2&size=20&status=PENDING&status=CONFIRMED&sort=-createdAt
@@ -393,7 +393,7 @@ GET /orders?page=2&size=20&status=PENDING&status=CONFIRMED&sort=-createdAt
 - **Sıralama deterministik olmalıdır.** Sunucu, verilen sıralamanın sonuna her zaman `id` ekler. Aksi halde aynı `createdAt` değerine sahip kayıtlar sayfalar arasında kayar; biri iki kez görünür, biri hiç görünmez.
 - Filtreye uyan tüm kayıtların toplamı gerekiyorsa (sadece o sayfanın değil) `meta.totals` alanında döner.
 
-### Cursor sayfalama
+### Cursor pagination
 
 ```http
 GET /notifications?limit=20
@@ -414,28 +414,28 @@ GET /notifications?limit=20&cursor=eyJjIjoiMjAyNi0xMS0yMFQwOTozMDowMFoiLCJpIjo5O
 
 ### Tüm verinin gerektiği durumlar
 
-Bazen sayfalama işe yaramaz ve verinin tamamı gerekir: bir dropdown'daki bütün seçenekler, haritada bütün mağazalar, mobil uygulamanın çevrimdışı çalışmak için indirdiği ürün kataloğu, Excel'e aktarılacak bir liste. Bu ihtiyaçlar sayfalı liste endpoint'ine bir parametre eklenerek değil, **amaca özel ayrı bir endpoint** ile karşılanır.
+Bazen pagination işe yaramaz ve verinin tamamı gerekir: bir dropdown'daki bütün seçenekler, haritada bütün mağazalar, mobil uygulamanın çevrimdışı çalışmak için indirdiği ürün kataloğu, Excel'e aktarılacak bir liste. Bu ihtiyaçlar sayfalı liste endpoint'ine bir parametre eklenerek değil, **amaca özel ayrı bir endpoint** ile karşılanır.
 
-**`?size=all` veya `?paginate=false` diye bir seçenek yoktur.** Sayfalı bir endpoint'e "hepsini ver" parametresi eklemek şunlara yol açar: tek bir isteğin bütün tabloyu belleğe yüklemesi, cevabın şeklinin parametreye göre değişmesi ve endpoint'in sınırının fiilen ortadan kalkması. Ayrı endpoint'in kendi şeması, kendi alan seti, kendi sınırı ve kendi önbellek kuralı olur.
+**`?size=all` veya `?paginate=false` diye bir seçenek yoktur.** Sayfalı bir endpoint'e "hepsini ver" parametresi eklemek şunlara yol açar: tek bir isteğin bütün tabloyu belleğe yüklemesi, cevabın şeklinin parametreye göre değişmesi ve endpoint'in sınırının fiilen ortadan kalkması. Ayrı endpoint'in kendi şeması, kendi alan seti, kendi sınırı ve kendi cache kuralı olur.
 
 | İhtiyaç | Çözüm | Örnek | Sınır |
 | --- | --- | --- | --- |
-| Küçük ve sabit referans verisi (kategori, şehir, para birimi, rol listesi) | Sayfalamasız liste; ETag ve `Cache-Control` ile önbelleklenir | `GET /categories`, `GET /currencies` | Yapısal üst sınır; sunucuda sert sınır (örneğin 1000) |
+| Küçük ve sabit referans verisi (kategori, şehir, para birimi, rol listesi) | Pagination'sız liste; ETag ve `Cache-Control` ile cache'lenir | `GET /categories`, `GET /currencies` | Yapısal üst sınır; sunucuda sert sınır (örneğin 1000) |
 | Büyük bir tablodan seçim yapmak (müşteri seç, ürün seç) | Lookup: hafif alanlar ve `q` ile arama | `GET /customers/lookup?q=ayşe` | En fazla 50 sonuç |
-| Ekranın bütün kayıtlarla çalışması (haritada mağazalar, istemcide filtrelenen küçük tablo) | Özet (summary) endpoint'i: sadece ekranın ihtiyaç duyduğu alanlar, sayfalamasız | `GET /stores/summary` | Sert sınır (örneğin 5000) |
+| Ekranın bütün kayıtlarla çalışması (haritada mağazalar, istemcide filtrelenen küçük tablo) | Özet (summary) endpoint'i: sadece ekranın ihtiyaç duyduğu alanlar, pagination'sız | `GET /stores/summary` | Sert sınır (örneğin 5000) |
 | Mobil çevrimdışı kullanım, başka sisteme senkron | Senkron endpoint'i: cursor ile bütün sayfalar dolaşılır, sonraki seferlerde sadece değişenler alınır | `GET /products/sync?cursor=...` | Sayfa başına 500–1000 kayıt |
-| Excel, CSV, PDF rapor | Asenkron export (bölüm 11) | `POST /exports` | Dosya; kuyrukta üretilir |
+| Excel, CSV, PDF rapor | Asenkron export (bölüm 11) | `POST /exports` | Dosya; queue'da üretilir |
 | Servisler arası büyük veri aktarımı | Akış (streaming) halinde NDJSON; sadece iç API'de | `GET /internal/products/stream` | Kimlik ve rate limit iç servise göre |
 
 #### İsimlendirme
 
 - Tamamı dönen liste kaynağın altında bir alt yol olarak açılır: `/customers/lookup`, `/stores/summary`, `/products/sync`. Yol, endpoint'in ne için olduğunu söyler.
 - Bu alt yollar `/{id}` yolundan önce tanımlanır; ID'ler sayı veya ULID olduğu için `lookup` gibi bir kelimeyle çakışmaz.
-- Doğası gereği küçük olan kaynakların (kategoriler, para birimleri) ayrıca bir alt yola ihtiyacı yoktur; `GET /categories` zaten sayfalamasızdır ve sözleşmede böyle yazılır.
+- Doğası gereği küçük olan kaynakların (kategoriler, para birimleri) ayrıca bir alt yola ihtiyacı yoktur; `GET /categories` zaten pagination'sızdır ve sözleşmede böyle yazılır.
 
-#### Sayfalamasız cevap
+#### Pagination'sız cevap
 
-Cevap yine aynı zarfı kullanır; böylece ileride sayfalamaya geçmek gerekirse sözleşme kırılmaz:
+Cevap yine aynı zarfı kullanır; böylece ileride pagination'a geçmek gerekirse sözleşme kırılmaz:
 
 ```http
 GET /stores/summary
@@ -457,9 +457,9 @@ Cache-Control: private, max-age=300
 ```
 
 - Sadece ekranın ihtiyaç duyduğu alanlar döner. Tam kayıt için detay endpoint'i (`GET /stores/3`) kullanılır.
-- Veri değişmediyse `If-None-Match` sayesinde `304` döner ve gövde tekrar gönderilmez.
-- **Sert sınır sessizce aşılmaz.** Sunucu sınırdan bir fazla kayıt okur (`LIMIT 5001`). Sınır aşılırsa ilk 5000 kaydı `"truncated": true` ile döner ve alarm üretir. İstemci bu durumda kullanıcıdan filtre uygulamasını ister. Bu alarm, endpoint'in artık sayfalamaya veya senkron modeline geçmesi gerektiğinin işaretidir.
-- Yetki ve kiracı filtresi aynen uygulanır; "hepsi", kullanıcının görebildiği kayıtların hepsi demektir.
+- Veri değişmediyse `If-None-Match` sayesinde `304` döner ve body tekrar gönderilmez.
+- **Sert sınır sessizce aşılmaz.** Sunucu sınırdan bir fazla kayıt okur (`LIMIT 5001`). Sınır aşılırsa ilk 5000 kaydı `"truncated": true` ile döner ve alarm üretir. İstemci bu durumda kullanıcıdan filtre uygulamasını ister. Bu alarm, endpoint'in artık pagination'a veya senkron modeline geçmesi gerektiğinin işaretidir.
+- Yetki ve tenant filtresi aynen uygulanır; "hepsi", kullanıcının görebildiği kayıtların hepsi demektir.
 
 #### Lookup
 
@@ -521,7 +521,7 @@ Kurallar:
 - `createdFrom > createdTo` gibi tutarsız bir aralık 400 döner.
 - Kullanıcının rolünün izin vermediği bir `scope` değeri 403 döner. Yetki kontrolü filtreye bağlı değildir; filtre gönderilmese bile kullanıcı sadece görebildiği kayıtları alır.
 - Bilinmeyen query parametreleri yok sayılır.
-- Çok karmaşık filtreler (iç içe VE/VEYA, kullanıcının kaydettiği filtreler) URL'e sığmıyorsa `POST /orders/search` ile JSON gövdede gönderilir. Bu endpoint hiçbir şeyi değiştirmez.
+- Çok karmaşık filtreler (iç içe VE/VEYA, kullanıcının kaydettiği filtreler) URL'e sığmıyorsa `POST /orders/search` ile JSON body'de gönderilir. Bu endpoint hiçbir şeyi değiştirmez.
 
 ### Sıralama
 
@@ -592,7 +592,7 @@ Vary: Accept-Language
 - Sunucu, header'daki dilleri `q` değerlerine göre sırayla dener: önce tam eşleşme (`en-GB`), sonra ana dil (`en`). Hiçbiri desteklenmiyorsa varsayılan dil kullanılır. Header hiç gelmezse de varsayılan dil kullanılır.
 - Desteklenmeyen bir dil hata değildir; **406 dönmez**, varsayılan dile düşülür.
 - Cevap, hangi dilin kullanıldığını `Content-Language` header'ında söyler.
-- Cevabın içeriği dile göre değişiyorsa `Vary: Accept-Language` döner. Aksi halde bir önbellek Türkçe cevabı İngilizce isteyen kullanıcıya verebilir.
+- Cevabın içeriği dile göre değişiyorsa `Vary: Accept-Language` döner. Aksi halde bir cache Türkçe cevabı İngilizce isteyen kullanıcıya verebilir.
 - Dil `?lang=tr` gibi bir query parametresiyle seçilmez. Tek istisna, header'ın kontrol edilemediği paylaşılan linklerdir (e-postadaki indirme linki gibi).
 
 **Header mı, profil mi?** Kullanıcının profilinde kayıtlı bir dil tercihi olabilir. İki kaynak farklı işlerde kullanılır:
@@ -600,7 +600,7 @@ Vary: Accept-Language
 | Durum | Kullanılan dil |
 | --- | --- |
 | Bir isteğe dönen cevap (hata, `notice`, çözümlenmiş içerik) | `Accept-Language`. İstemci bu header'ı kendi arayüz diline göre gönderir |
-| İstek olmadan üretilen içerik (e-posta, push bildirimi, kuyrukta üretilen export) | Kullanıcının profilindeki dil; yoksa kiracının varsayılan dili |
+| İstek olmadan üretilen içerik (e-posta, push bildirimi, queue'da üretilen export) | Kullanıcının profilindeki dil; yoksa tenant'ın varsayılan dili |
 
 Kullanıcı arayüzde dili değiştirdiğinde istemci hem header'ı değiştirir hem de profil tercihini günceller (`PATCH /me { "language": "en" }`). Böylece arka planda gönderilen e-postalar da yeni dilde gider.
 
@@ -668,29 +668,29 @@ Content-Type: application/merge-patch+json
 ```
 
 - Varsayılan dildeki değer zorunludur; diğer diller isteğe bağlıdır.
-- Dil anahtarları sadece desteklenen dillerden olabilir; `"de"` gelirse `INVALID_ENUM` döner.
+- Dil key'leri sadece desteklenen dillerden olabilir; `"de"` gelirse `INVALID_ENUM` döner.
 - Her dildeki değer, alanın kendi doğrulama kurallarına tabidir (uzunluk, tek satır vb.).
 
 #### Biçimlendirme, saat dilimi ve arama
 
 - **API değerleri yerelleştirilmiş biçimde döndürmez.** `"1.250,50 ₺"` veya `"20 Kasım 2026"` gibi metinler dönmez; ham değer döner (`"1250.50"`, `"2026-11-20"`). Biçimlendirmeyi istemci, kullanıcının diline göre yapar (`Intl.NumberFormat`, `Intl.DateTimeFormat`).
 - İstisna, sunucunun ürettiği dosyalardır (Excel, PDF, e-posta). Bunlar kullanıcının diline ve saat dilimine göre biçimlendirilir. Export isteği bu bilgileri açıkça taşıyabilir: `{ "locale": "tr-TR", "timeZone": "Europe/Istanbul" }`.
-- **Dil ile saat dilimi ayrı şeylerdir.** Saat dilimi `Accept-Language`'den çıkarılmaz. "Bugün", "yarından itibaren" veya "bu ay" gibi hesaplar için kullanıcının profilindeki IANA saat dilimi (`Europe/Istanbul`) kullanılır; profilde yoksa kiracının saat dilimi kullanılır.
+- **Dil ile saat dilimi ayrı şeylerdir.** Saat dilimi `Accept-Language`'den çıkarılmaz. "Bugün", "yarından itibaren" veya "bu ay" gibi hesaplar için kullanıcının profilindeki IANA saat dilimi (`Europe/Istanbul`) kullanılır; profilde yoksa tenant'ın saat dilimi kullanılır.
 - **Türkçe karakterlere dikkat:** Büyük-küçük harf duyarsız arama ve isme göre sıralama, dile uygun collation ile yapılır. `q=istanbul` araması "İstanbul" kaydını bulmalı; "ı/I" ve "i/İ" dönüşümleri doğru yapılmalıdır. Varsayılan (İngilizce) kurallarla yapılan `LOWER()` bu harflerde yanlış sonuç verir.
 
 ## 9. İstek doğrulama
 
-İstekle gelen her alan sunucuda doğrulanır: gövde, query parametreleri, path parametreleri ve header'lar. İstemcideki doğrulama kullanıcı deneyimi içindir; güvenlik ve veri bütünlüğü sunucudaki doğrulamaya dayanır. Doğrulanmadan iş mantığına veya veritabanına ulaşan tek bir alan kalmaz.
+İstekle gelen her alan sunucuda doğrulanır: body, query parametreleri, path parametreleri ve header'lar. İstemcideki doğrulama kullanıcı deneyimi içindir; güvenlik ve veri bütünlüğü sunucudaki doğrulamaya dayanır. Doğrulanmadan iş mantığına veya veritabanına ulaşan tek bir alan kalmaz.
 
 ### Genel kurallar
 
 - **Her alanın bir sınırı vardır.** Her string'in en kısa ve en uzun uzunluğu, her sayının en küçük ve en büyük değeri, her dizinin en fazla eleman sayısı tanımlıdır. "Veritabanı kolonu zaten 255 karakter" bir sınır değildir; sınır iş kuralından gelir.
 - **Sınır, alanın ne olduğuna göre seçilir.** Ürün adı ile sipariş notu ikisi de string'dir ama aynı kuralları almaz (aşağıdaki örnek tablo).
 - **Tüm hatalar tek seferde döner.** İlk hatada durulmaz. Kullanıcı formu bir kez düzeltip tekrar gönderebilmelidir; bu yüzden bütün alan hataları `errors[]` içinde birlikte döner.
-- **Doğrulama iki aşamalıdır.** Önce yapı doğrulanır: tip, zorunluluk, uzunluk, format, aralık. Bu aşama veritabanına gitmez. Ardından kayıt gerektiren kurallar kontrol edilir: referans verilen kayıt var mı, aynı kiracıya mı ait. İkinci aşama, birinci aşama temiz geçerse çalışır.
-- **Bilinmeyen gövde alanları reddedilir.** Şemada olmayan bir alan `UNKNOWN_FIELD` hatası alır. Bu, yazım hatalarını (`delivery_date`) yakalar ve mass assignment'ı engeller (bölüm 13). Bilinmeyen query parametreleri ise yok sayılır (bölüm 7).
+- **Doğrulama iki aşamalıdır.** Önce yapı doğrulanır: tip, zorunluluk, uzunluk, format, aralık. Bu aşama veritabanına gitmez. Ardından kayıt gerektiren kurallar kontrol edilir: referans verilen kayıt var mı, aynı tenant'a mı ait. İkinci aşama, birinci aşama temiz geçerse çalışır.
+- **Bilinmeyen body alanları reddedilir.** Şemada olmayan bir alan `UNKNOWN_FIELD` hatası alır. Bu, yazım hatalarını (`delivery_date`) yakalar ve mass assignment'ı engeller (bölüm 13). Bilinmeyen query parametreleri ise yok sayılır (bölüm 7).
 - **Sessiz düzeltme yapılmaz.** Sunucu, string'lerin başındaki ve sonundaki boşlukları kırpar ve e-postayı küçük harfe çevirir. Bunun dışında değeri değiştirmez: fazla uzun metni kesmez, sınır dışı sayıyı sınıra çekmez, hata döner. Kırpıldıktan sonra boş kalan zorunlu bir alan `REQUIRED` alır.
-- **Status kodu bölüm 4'e göre seçilir.** Gövde okunamıyorsa (bozuk JSON) veya bir alanın tipi yanlışsa (`"quantity": "iki"`) **400** döner. Tip doğru ama değer kurala uymuyorsa **422** döner. İki durumda da sorunlu alanlar `errors[]` içinde gösterilir.
+- **Status kodu bölüm 4'e göre seçilir.** Body okunamıyorsa (bozuk JSON) veya bir alanın tipi yanlışsa (`"quantity": "iki"`) **400** döner. Tip doğru ama değer kurala uymuyorsa **422** döner. İki durumda da sorunlu alanlar `errors[]` içinde gösterilir.
 
 ### Tipe göre kurallar
 
@@ -703,7 +703,7 @@ Content-Type: application/merge-patch+json
 | Tarih ve zaman | Format; bugüne göre izin verilen aralık; başlangıç ≤ bitiş; aralığın en fazla ne kadar uzun olabileceği | Doğum tarihi gelecekte olamaz; rapor aralığı en fazla 1 yıl |
 | Enum | Sadece tanımlı değerler; büyük-küçük harfe duyarlı | `"gold"` → `INVALID_ENUM`, doğrusu `"GOLD"` |
 | Boolean | Sadece `true` / `false` | `"true"`, `1`, `"Y"` → 400 `INVALID_TYPE` |
-| ID ve referans | Format (pozitif sayı, geçerli ULID); kayıt var mı; aynı kiracıya mı ait | Gövdedeki referans bulunamazsa 422 `NOT_FOUND`; path'teki ID bulunamazsa 404 |
+| ID ve referans | Format (pozitif sayı, geçerli ULID); kayıt var mı; aynı tenant'a mı ait | Body'deki referans bulunamazsa 422 `NOT_FOUND`; path'teki ID bulunamazsa 404 |
 | Dizi | `minItems`, `maxItems`; tekrar eden eleman; her eleman ayrıca doğrulanır | Hata yolu elemanı gösterir: `items[2].quantity` |
 | İç içe nesne | Nesnenin kendisi zorunlu mu; içindeki her alan kendi kuralıyla | Adres gönderildiyse `line1`, `city`, `postalCode` zorunludur |
 | URL | `https` şeması; en fazla 2048 karakter | Sunucu bu adrese istek atacaksa iç ağ adresleri (`localhost`, `10.x`, `169.254.x`) reddedilir (SSRF) |
@@ -894,7 +894,7 @@ CustomerCreateRequest:
 - Kurallar controller veya service içinde dağınık `if` blokları olarak yazılmaz. Yapısal kurallar DTO'da, kayıt gerektiren kurallar tek bir doğrulama katmanında durur.
 - Her kuralın sınır değerleri test edilir. Örneğin `maxLength: 100` için 100 karakter geçmeli, 101 karakter `TOO_LONG` almalıdır.
 
-## 10. Eşzamanlılık ve tekrar güvenliği
+## 10. Concurrency ve tekrar güvenliği
 
 İki kullanıcının aynı kaydı aynı anda değiştirmesi ve ağ hatası yüzünden aynı isteğin iki kez gelmesi, her API'nin er geç karşılaşacağı iki durumdur. İkisinin de standart bir çözümü vardır.
 
@@ -926,11 +926,11 @@ Sunucu tarafında bu tek bir sorgudur: `UPDATE orders SET ..., version = version
 
 ### Pessimistic locking
 
-Bir işlem ortak bir kaynağı tüketiyorsa (stok, bütçe, kontenjan) ve iki eşzamanlı istek limiti birlikte aşabiliyorsa, o kaynak transaction süresince kilitlenir: `SELECT ... FOR UPDATE`. Bu, API sözleşmesini değil sunucu içini ilgilendirir; ama sözleşmede "bu işlem stok yetmezse 409 INSUFFICIENT\_STOCK döner" diye yazılır.
+Bir işlem ortak bir kaynağı tüketiyorsa (stok, bütçe, kontenjan) ve iki concurrent istek limiti birlikte aşabiliyorsa, o kaynak transaction süresince lock'lanır: `SELECT ... FOR UPDATE`. Bu, API sözleşmesini değil sunucu içini ilgilendirir; ama sözleşmede "bu işlem stok yetmezse 409 INSUFFICIENT\_STOCK döner" diye yazılır.
 
 ### Idempotency-Key
 
-Para veya stok etkisi olan `POST` isteklerinde (sipariş oluşturma, ödeme, iade) istemci bir `Idempotency-Key` header'ı gönderir. Bu anahtar bir UUID'dir ve istemci tarafından üretilir.
+Para veya stok etkisi olan `POST` isteklerinde (sipariş oluşturma, ödeme, iade) istemci bir `Idempotency-Key` header'ı gönderir. Bu key bir UUID'dir ve istemci tarafından üretilir.
 
 ```http
 POST /orders
@@ -942,15 +942,15 @@ Content-Type: application/json
 
 | Durum | Sunucunun davranışı |
 | --- | --- |
-| Anahtar ilk kez geliyor | İstek işlenir; cevap anahtarla birlikte 24 saat saklanır |
-| Aynı anahtar, aynı gövde | İstek yeniden işlenmez; saklanan cevap `Idempotent-Replayed: true` header'ıyla aynen döner |
-| Aynı anahtar, farklı gövde | 422 `IDEMPOTENCY_KEY_REUSED` |
-| Aynı anahtarla ilk istek hâlâ işleniyor | 409 `REQUEST_IN_PROGRESS` |
+| Key ilk kez geliyor | İstek işlenir; cevap key ile birlikte 24 saat saklanır |
+| Aynı key, aynı body | İstek yeniden işlenmez; saklanan cevap `Idempotent-Replayed: true` header'ıyla aynen döner |
+| Aynı key, farklı body | 422 `IDEMPOTENCY_KEY_REUSED` |
+| Aynı key ile ilk istek hâlâ işleniyor | 409 `REQUEST_IN_PROGRESS` |
 | Header zorunlu ama gelmedi | 400 |
 
-Anahtar kullanıcı ID'si ile birlikte saklanır; başka kullanıcının anahtarı bir şey ifade etmez. İstemci aynı işlem için yaptığı her tekrarda aynı anahtarı kullanır, yeni bir işlem için yeni anahtar üretir.
+Key, kullanıcı ID'si ile birlikte saklanır; başka kullanıcının key'i bir şey ifade etmez. İstemci aynı işlem için yaptığı her tekrarda aynı key'i kullanır, yeni bir işlem için yeni key üretir.
 
-### Toplu işlemler
+### Batch işlemler
 
 ```http
 POST /orders/batch-cancel
@@ -961,12 +961,12 @@ POST /orders/batch-cancel
 - Her kalem kendi transaction'ında işlenir; birinin başarısız olması diğerlerini geri almaz.
 - Cevap 200'dür ve her kalemin sonucu ayrı ayrı döner (bölüm 5, kısmi başarı).
 - Kalem sayısının bir üst sınırı vardır (örneğin 100). Aşılırsa 422 döner.
-- "Hepsi ya da hiçbiri" davranışı gerekiyorsa bu bir toplu işlem değil, tek bir işlemdir ve tek bir status döner.
-- Toplu işlemlerde `If-Match` kullanılmaz. Bu sırada değişmiş bir kayıt, o kalem için başarısız sayılır.
+- "Hepsi ya da hiçbiri" davranışı gerekiyorsa bu bir batch işlem değil, tek bir işlemdir ve tek bir status döner.
+- Batch işlemlerde `If-Match` kullanılmaz. Bu sırada değişmiş bir kayıt, o kalem için başarısız sayılır.
 
-## 11. Asenkron işler, dosyalar ve olaylar
+## 11. Asenkron işler, dosyalar ve event'ler
 
-Bir istek birkaç saniyeden uzun sürebilecekse (rapor üretme, toplu içe aktarma, video işleme) HTTP isteğinin içinde yapılmaz. İş kuyruğa alınır ve istemciye hemen cevap döner.
+Bir istek birkaç saniyeden uzun sürebilecekse (rapor üretme, bulk import, video işleme) HTTP isteğinin içinde yapılmaz. İş queue'ya alınır ve istemciye hemen cevap döner.
 
 ### Asenkron iş akışı
 
@@ -1032,24 +1032,24 @@ Content-Type: application/pdf
 Büyük dosyalarda iki adımlı imzalı URL (presigned URL) akışı kullanılır. Dosya API sunucusundan geçmez:
 
 1. `POST /uploads` → sunucu bir yükleme kaydı ve 15 dakika geçerli bir imzalı PUT URL'i döner.
-2. İstemci dosyayı doğrudan depolamaya (S3, MinIO, GCS) yükler.
+2. İstemci dosyayı doğrudan storage'a (S3, MinIO, GCS) yükler.
 3. `POST /orders/42/attachments { "uploadId": "..." }` → sunucu dosyayı doğrular ve kayda bağlar.
 
 Dosyalar için kurallar:
 
 - Dosya tipi uzantıya veya istemcinin söylediği `Content-Type`'a göre değil, içeriğin ilk baytlarına (magic bytes) göre kontrol edilir.
 - Boyut sınırı aşılırsa 413, desteklenmeyen tip için 415 döner.
-- Thumbnail üretme, virüs taraması, OCR gibi işlemler kuyrukta yapılır. Yükleme cevabı 202 olabilir ve kayıtta bir `processingStatus` alanı bulunur.
-- Depolama bucket'ı public değildir. İndirme, kısa süreli imzalı bir URL'e 302 yönlendirmesiyle yapılır.
+- Thumbnail üretme, virüs taraması, OCR gibi işlemler queue'da yapılır. Yükleme cevabı 202 olabilir ve kayıtta bir `processingStatus` alanı bulunur.
+- Storage bucket'ı public değildir. İndirme, kısa süreli imzalı bir URL'e 302 redirect'iyle yapılır.
 
-### Olaylar: outbox ve inbox
+### Event'ler: outbox ve inbox
 
-API bir işlem sonucunda başka bir sisteme haber veriyorsa (e-posta, mesaj kuyruğu, webhook) bunu doğrudan transaction'ın içinden yapmaz.
+API bir işlem sonucunda başka bir sisteme haber veriyorsa (e-posta, message queue, webhook) bunu doğrudan transaction'ın içinden yapmaz.
 
-- **Transactional outbox:** Olay, iş verisiyle **aynı transaction'da** bir `outbox_messages` tablosuna yazılır. Ayrı bir worker bu tabloyu okuyup olayı yayınlar. Böylece "veritabanına yazıldı ama mail gitmedi" ya da "mail gitti ama işlem geri alındı" durumları oluşmaz.
-- **Inbox (idempotent consumer):** Dışarıdan gelen webhook'lar ve kuyruk mesajları önce bir `inbox_messages` tablosuna `(source, messageId)` UNIQUE kısıtıyla yazılır. Aynı mesaj ikinci kez gelirse işlenmez. Gönderici sistemler aynı mesajı birden fazla kez yollayabilir; bu bir hata değil, normal davranıştır.
-- **Webhook alma:** Gelen webhook'lar HMAC imzasıyla doğrulanır. İmza geçersizse 401 döner. Geçerliyse istek hızlıca kaydedilip 200 dönülür; asıl işleme kuyrukta yapılır.
-- **Webhook gönderme:** API kendisi webhook gönderiyorsa her olayın benzersiz bir `id`'si, `type` alanı ve `occurredAt` zamanı olur. Gövde HMAC ile imzalanır ve başarısız gönderimler artan aralıklarla (exponential backoff) tekrar denenir.
+- **Transactional outbox:** Event, iş verisiyle **aynı transaction'da** bir `outbox_messages` tablosuna yazılır. Ayrı bir worker bu tabloyu okuyup event'i publish eder. Böylece "veritabanına yazıldı ama mail gitmedi" ya da "mail gitti ama işlem geri alındı" durumları oluşmaz.
+- **Inbox (idempotent consumer):** Dışarıdan gelen webhook'lar ve queue mesajları önce bir `inbox_messages` tablosuna `(source, messageId)` UNIQUE kısıtıyla yazılır. Aynı mesaj ikinci kez gelirse işlenmez. Gönderici sistemler aynı mesajı birden fazla kez yollayabilir; bu bir hata değil, normal davranıştır.
+- **Webhook alma:** Gelen webhook'lar HMAC imzasıyla doğrulanır. İmza geçersizse 401 döner. Geçerliyse istek hızlıca kaydedilip 200 dönülür; asıl işleme queue'da yapılır.
+- **Webhook gönderme:** API kendisi webhook gönderiyorsa her event'in benzersiz bir `id`'si, `type` alanı ve `occurredAt` zamanı olur. Body HMAC ile imzalanır ve başarısız gönderimler artan aralıklarla (exponential backoff) retry edilir.
 
 ## 12. Birden fazla kaynaktan veri toplama ve döngüsel ilişkiler
 
@@ -1076,7 +1076,7 @@ Altı kaynak, altı farklı hız ve altı farklı hata ihtimali demektir. Ayrıc
 | --- | --- | --- | --- |
 | İstemci paralel çağırır | 2–3 kaynak; her bölüm ekranda bağımsız yüklenebilir | Sunucuda ek kod yok; bir bölümün hatası diğerini etkilemez | Mobilde çok istek; birleştirme mantığı istemciye dağılır |
 | `include` ile gömme | İlişkili kayıtlar aynı servis ve veritabanında (sipariş, kalemleri, müşteri özeti) | Tek istek; kaynak odaklı tasarım korunur | Kontrolsüz bırakılırsa ağır sorgu ve döngü riski |
-| Görünüm (composite) endpoint'i | Çok kaynak, tek ekran; kaynaklar farklı servislerde | Tek istek; zaman aşımı, kısmi hata ve önbellek tek yerde yönetilir | Ekrana bağımlıdır; ekran değişince endpoint de değişir |
+| Görünüm (composite) endpoint'i | Çok kaynak, tek ekran; kaynaklar farklı servislerde | Tek istek; timeout, kısmi hata ve cache tek yerde yönetilir | Ekrana bağımlıdır; ekran değişince endpoint de değişir |
 
 Birçok farklı ekran aynı verilerin farklı birleşimlerini istiyorsa GraphQL de değerlendirilebilir. Bu rehber REST'i kapsar; GraphQL'de de aşağıdaki döngü, derinlik ve kısmi hata kuralları aynı şekilde geçerlidir.
 
@@ -1181,7 +1181,7 @@ Görünüm endpoint'inin kuralları:
 
 - Her bölüm kendi şekline sahiptir ve sözleşmede ayrı bir şema olarak tanımlanır.
 - Listeler kısa tutulur (`recent`, `latest`) ve yanında toplam sayı döner. "Tümünü gör" bağlantısı normal liste endpoint'ine gider (`/orders?customerId=7`).
-- Kaynaklar **paralel** çağrılır. Her kaynağın kendi zaman aşımı (örneğin 800 ms) ve isteklerin tamamı için bir üst süre sınırı (örneğin 2 saniye) vardır. Sürekli hata veren bir kaynak circuit breaker ile bir süre hiç çağrılmaz.
+- Kaynaklar **paralel** çağrılır. Her kaynağın kendi timeout'u (örneğin 800 ms) ve isteklerin tamamı için bir üst süre sınırı (örneğin 2 saniye) vardır. Sürekli hata veren bir kaynak circuit breaker ile bir süre hiç çağrılmaz.
 - Görünüm endpoint'i sadece okur. Yazma işlemleri her zaman ilgili kaynağın kendi endpoint'ine gider.
 
 ### Kısmi hata
@@ -1234,14 +1234,14 @@ Bazen iki kayıt birbiri olmadan oluşturulamaz. Örneğin üye olmadan alışve
 
 Sipariş servisi müşteri adını göstermek için müşteri servisini, müşteri servisi de "toplam sipariş" için sipariş servisini çağırıyorsa servisler birbirine kilitlenmiştir. Biri yavaşladığında diğeri de yavaşlar; biri çöktüğünde ikisi birden çöker.
 
-Çözüm, istekleri olaylarla değiştirmektir. Sipariş servisi her siparişte bir `OrderPlaced` olayı yayınlar. Müşteri servisi bu olayı dinleyip kendi tarafında bir özet tutar (`orderCount`, `lastOrderAt`, `lifetimeValue`). Sipariş servisi de müşteri adını sipariş anında kendi kaydına kopyalar. Bu kopya veri biraz gecikmeli olabilir; ekranda "son güncelleme" zamanı gösterilir.
+Çözüm, istekleri event'lerle değiştirmektir. Sipariş servisi her siparişte bir `OrderPlaced` event'i publish eder. Müşteri servisi bu event'i dinleyip kendi tarafında bir özet tutar (`orderCount`, `lastOrderAt`, `lifetimeValue`). Sipariş servisi de müşteri adını sipariş anında kendi kaydına kopyalar. Bu kopya veri biraz gecikmeli olabilir; ekranda "son güncelleme" zamanı gösterilir.
 
 ### N+1: listede her satır için istek atmak
 
 20 siparişlik bir listede her siparişin müşteri adını göstermek için 20 ayrı istek atılmaz.
 
-- **Sunucu tarafında:** İlişkili kayıtlar tek sorguda veya toplu bir çağrıyla alınır (`WHERE id IN (...)`, DataLoader kalıbı).
-- **İstemci tarafında:** Toplu okuma endpoint'i kullanılır: `GET /customers?ids=3,7,12,19` (en fazla 100 ID; bulunamayan ID'ler sessizce atlanır ve cevapta yer almaz).
+- **Sunucu tarafında:** İlişkili kayıtlar tek sorguda veya batch bir çağrıyla alınır (`WHERE id IN (...)`, DataLoader kalıbı).
+- **İstemci tarafında:** Batch okuma endpoint'i kullanılır: `GET /customers?ids=3,7,12,19` (en fazla 100 ID; bulunamayan ID'ler sessizce atlanır ve cevapta yer almaz).
 
 ### Karar özeti
 
@@ -1253,42 +1253,42 @@ Sipariş servisi müşteri adını göstermek için müşteri servisini, müşte
 | Bir bölüm alınamadı | 200, bölüm `null`, `meta.sections` ve `notice` |
 | İki yönlü ilişki | Tam ve özet şema; geri referans her zaman özet |
 | Birbirine bağımlı oluşturma | Tek işlem endpoint'i veya taslak ve bağlama |
-| Servisler birbirini çağırıyor | Olaylar ve okuma için kopya veri |
-| Listede her satır için ilişkili kayıt | Toplu yükleme veya `?ids=` endpoint'i |
+| Servisler birbirini çağırıyor | Event'ler ve okuma için kopya veri |
+| Listede her satır için ilişkili kayıt | Batch yükleme veya `?ids=` endpoint'i |
 
-## 13. Güvenlik, yetki ve limitler
+## 13. Güvenlik, authorization ve limitler
 
-### Kimlik doğrulama
+### Authentication
 
 - Her istek `Authorization: Bearer <access token>` header'ı taşır. Token query parametresinde (`?token=`) taşınmaz; URL'ler loglara, tarayıcı geçmişine ve `Referer` header'ına düşer.
 - Access token kısa ömürlüdür (10–15 dakika). Tarayıcı istemcilerinde refresh token `HttpOnly; Secure; SameSite=Strict` bir cookie'de, yolu sadece `/auth` ile sınırlı olarak taşınır; JavaScript ona erişemez.
-- **Refresh token rotation:** Her yenilemede yeni bir refresh token verilir, eskisi geçersiz olur. İptal edilmiş bir token tekrar kullanılırsa (çalınma şüphesi) kullanıcının tüm oturumları kapatılır.
-- Şifre değiştirme ve şifre sıfırlama, diğer tüm oturumları kapatır.
+- **Refresh token rotation:** Her yenilemede yeni bir refresh token verilir, eskisi geçersiz olur. İptal edilmiş bir token tekrar kullanılırsa (çalınma şüphesi) kullanıcının tüm session'ları kapatılır.
+- Şifre değiştirme ve şifre sıfırlama, diğer tüm session'ları kapatır.
 - Token'ın hangi API için verildiği `aud` claim'inde yazar. Bir API'ye ait token diğerinde kabul edilmez.
 
 ### Kullanıcı varlığını sızdırmamak
 
 - Girişte hatalı e-posta ile hatalı şifre aynı cevabı alır: `401 INVALID_CREDENTIALS`.
 - "Şifremi unuttum" ve "doğrulama mailini tekrar gönder" istekleri, hesap olsa da olmasa da `202` döner.
-- Başka bir kiracıya ait kayıt için 403 değil 404 döner.
+- Başka bir tenant'a ait kayıt için 403 değil 404 döner.
 
-### Yetkilendirme
+### Authorization
 
 - Yetki her istekte sunucuda kontrol edilir. İstemciye dönen `permissions` veya `allowedActions` alanları sadece arayüzde buton göstermek içindir; güvenlik bunlara dayanmaz.
 - Rol kontrolü ("manager mı?") ile sahiplik kontrolü ("bu kayıt onun mu?") ayrı ayrı yapılır. İkincisinin unutulması, OWASP API Top 10 listesinin bir numaralı açığıdır (BOLA: Broken Object Level Authorization).
-- İstemcinin gönderdiği gövdede yetki alanı kabul edilmez (mass assignment). `PATCH /users/7 { "role": "admin" }` gibi bir istek, sözleşmede ayrıca izin verilmemişse 422 döner. Gövdeler sözleşmedeki şemaya göre doğrulanır; bilinmeyen alanlar reddedilir.
+- İstemcinin gönderdiği body'de yetki alanı kabul edilmez (mass assignment). `PATCH /users/7 { "role": "admin" }` gibi bir istek, sözleşmede ayrıca izin verilmemişse 422 döner. Body'ler sözleşmedeki şemaya göre doğrulanır; bilinmeyen alanlar reddedilir.
 
-### Çok kiracılı (multi-tenant) sistemler
+### Multi-tenant sistemler
 
-- Kiracı kimliği token'dan okunur, URL'den veya gövdeden değil.
-- Her sorgu kiracı filtresi içermek zorundadır. Bunu her geliştiricinin hatırlamasına bırakmak yerine veri erişim katmanında zorunlu kıl: ORM filtresi, ortak bir sorgu yardımcısı ya da PostgreSQL row-level security.
-- İç içe ilişkilerde (`/orders/42/items`) hem ebeveynin hem çocuğun aynı kiracıya ait olduğu kontrol edilir.
+- Tenant kimliği token'dan okunur, URL'den veya body'den değil.
+- Her sorgu tenant filtresi içermek zorundadır. Bunu her geliştiricinin hatırlamasına bırakmak yerine veri erişim katmanında zorunlu kıl: ORM filtresi, ortak bir sorgu yardımcısı ya da PostgreSQL row-level security.
+- İç içe ilişkilerde (`/orders/42/items`) hem ebeveynin hem çocuğun aynı tenant'a ait olduğu kontrol edilir.
 
 ### Rate limit
 
 - Giriş, kayıt ve şifre sıfırlama gibi endpoint'ler hem IP hem hesap başına sınırlanır (örneğin 5 başarısız denemeden sonra 15 dakika).
-- Genel istekler kullanıcı veya API anahtarı başına sınırlanır (örneğin dakikada 300).
-- Pahalı işlemler (export, toplu işlem) ayrı ve daha düşük bir kotaya sahiptir.
+- Genel istekler kullanıcı veya API key'i başına sınırlanır (örneğin dakikada 300).
+- Pahalı işlemler (export, batch işlem) ayrı ve daha düşük bir kotaya sahiptir.
 - Cevaplar kalan hakkı gösterir:
 
 ```http
@@ -1301,12 +1301,12 @@ Limit aşılırsa `429` ve `Retry-After` header'ı döner.
 
 ### Diğer kurallar
 
-- Sadece HTTPS kullanılır; HTTP istekleri yönlendirilmez, reddedilir.
+- Sadece HTTPS kullanılır; HTTP istekleri redirect edilmez, reddedilir.
 - CORS'ta `Access-Control-Allow-Origin: *` kullanılmaz; izin verilen origin'ler listelenir.
-- İstek gövdesinin bir boyut sınırı vardır (örneğin JSON için 1 MB).
+- Request body'sinin bir boyut sınırı vardır (örneğin JSON için 1 MB).
 - Her cevap bir `X-Request-Id` header'ı taşır. İstemci kendi ID'sini gönderirse sunucu aynısını kullanır.
 - Şifre, token, kart numarası gibi hassas alanlar loglanmaz; loglarda maskelenir.
-- `GET /health` (liveness) ve `GET /ready` (veritabanı, kuyruk ve depolama bağlantıları) kimlik doğrulama gerektirmez ve iç detay dönmez.
+- `GET /health` (liveness) ve `GET /ready` (veritabanı, queue ve storage bağlantıları) authentication gerektirmez ve iç detay dönmez.
 
 ## 14. API ayrımı ve versiyonlama
 
@@ -1318,11 +1318,11 @@ Kullanıcı kitlesi, güvenlik gereksinimi veya yük profili belirgin şekilde f
 | --- | --- | --- | --- |
 | Uygulama | `/api/v1` | Son kullanıcılar ve onların yöneticileri | Ürünün kendisi; yazma ağırlıklı |
 | Raporlama | `/reports/v1` | Yönetici rolleri | Ağır aggregate sorguları; ileride read replica'ya veya ayrı servise taşınabilir |
-| Backoffice | `/admin/v1` | Platform operatörü (kendi ekibin) | Kiracılar arası erişim, ayrı kullanıcı tablosu, 2FA, VPN veya IP kısıtı |
+| Backoffice | `/admin/v1` | Platform operatörü (kendi ekibin) | Tenant'lar arası erişim, ayrı kullanıcı tablosu, 2FA, VPN veya IP kısıtı |
 
 Dikkat edilecek noktalar:
 
-- **Şirket yöneticisi ile platform admini farklı kişilerdir.** Şirket içi yönetim (kullanıcı davet etme, rolleri düzenleme) uygulama API'sinde kalır. Backoffice, tüm kiracıları gören ve altyapıyı (kuyruklar, outbox, zamanlanmış görevler, mail logları) yöneten ekibe aittir.
+- **Şirket yöneticisi ile platform admini farklı kişilerdir.** Şirket içi yönetim (kullanıcı davet etme, rolleri düzenleme) uygulama API'sinde kalır. Backoffice, tüm tenant'ları gören ve altyapıyı (queue'lar, outbox, scheduled job'lar, mail logları) yöneten ekibe aittir.
 - **Sözleşmeler ayrı, kod başlangıçta ortak olabilir.** Üç API tek bir uygulamada (modüler monolit) farklı route prefix'leriyle çalışabilir. Modül sınırları temiz tutulursa sonradan ayrı servislere bölmek kolaydır.
 - **Token'lar ayrıdır.** Uygulama token'ı backoffice'te, backoffice token'ı uygulamada geçmez.
 - **Backoffice'teki her yazma işlemi** zorunlu bir `reason` alanı ister ve audit log'a yazılır.
@@ -1435,9 +1435,9 @@ Aşağıdaki set, bu rehberdeki kuralların bir kaynak üzerinde birlikte nasıl
 | POST | `/orders/{id}/confirm` | DRAFT → CONFIRMED | 200 |
 | POST | `/orders/{id}/cancel` | CONFIRMED → CANCELLED (gerekçe zorunlu) | 200 |
 | POST | `/orders/{id}/ship` | CONFIRMED → SHIPPED | 200 |
-| GET | `/orders/{id}/items` | Kalemler (sayfalamasız, en fazla 100) | 200 |
+| GET | `/orders/{id}/items` | Kalemler (pagination'sız, en fazla 100) | 200 |
 | GET | `/orders/{id}/activity` | Değişiklik geçmişi (cursor) | 200 |
-| POST | `/orders/batch-cancel` | Toplu iptal (kalem bazında sonuç) | 200 |
+| POST | `/orders/batch-cancel` | Batch iptal (kalem bazında sonuç) | 200 |
 | POST | `/exports` | Sipariş listesini dışa aktar | 202 |
 
 ### Oluşturma
@@ -1652,27 +1652,27 @@ Content-Type: application/problem+json
 
 | Yanlış | Doğrusu |
 | --- | --- |
-| `200` + `{ "success": false, "error": "..." }` | 4xx/5xx + Problem gövdesi |
+| `200` + `{ "success": false, "error": "..." }` | 4xx/5xx + Problem body'si |
 | Uydurma status kodu (460, 499, 7xx) | Standart kod + body'de `code` |
 | Her hata için 400 | Karar ağacına göre 401, 403, 404, 409, 422 |
 | Boş liste için 404 | 200 + `"data": []` |
 | Her başarılı cevapta zorunlu `message` | UI metni istemcide; sadece gerekirse `meta.notice` |
 | `GET /getOrders`, `POST /orders/42/delete` | `GET /orders`, `DELETE /orders/42` |
 | `PATCH { "status": "SHIPPED" }` | `POST /orders/42/ship` |
-| `/companies/5/orders` (kiracı URL'de) | Kiracı token'dan okunur |
+| `/companies/5/orders` (tenant URL'de) | Tenant token'dan okunur |
 | Para için float: `"total": 1050.5` | `{ "amount": "1050.50", "currency": "TRY" }` |
 | Yerel saat: `"2026-11-20 12:30"` | UTC ISO 8601: `"2026-11-20T09:30:00Z"` |
 | Enum için sayı: `"status": 3` | `"status": "SHIPPED"` |
 | `?size=all`, `?paginate=false` veya sınırsız liste | Amaca özel endpoint: lookup, summary, sync veya export |
 | `size` sınırını sessizce düzeltmek | 400 dönmek |
 | `sort` değerini doğrudan SQL'e yazmak | Whitelist, bilinmeyen alana 400 |
-| Uzun işlemi HTTP isteğinin içinde yapmak | 202 + kuyruk + polling |
-| Transaction içinden doğrudan mail veya kuyruk mesajı | Transactional outbox |
+| Uzun işlemi HTTP isteğinin içinde yapmak | 202 + queue + polling |
+| Transaction içinden doğrudan mail veya queue mesajı | Transactional outbox |
 | Token'ı query parametresinde taşımak | `Authorization` header'ı |
 | Dili `?lang=tr` ile seçmek | `Accept-Language` header'ı |
 | Biçimlendirilmiş değer dönmek: `"1.250,50 ₺"`, `"20 Kasım 2026"` | Ham değer; biçimlendirme istemcide |
 | 500 cevabında stack trace | Sadece `traceId` |
-| Başka kiracının kaydı için 403 | 404 |
+| Başka tenant'ın kaydı için 403 | 404 |
 | Sözleşmenin koddan farklı davranışı anlatması | Contract-first ya da sözleşmeyi CI'da koddan üretmek |
 | Doğrulamayı sadece istemcide yapmak | Her alan sunucuda doğrulanır |
 | Sınırı olmayan string, sayı veya dizi alanı | Her alan için iş kuralına göre min/max |
@@ -1691,8 +1691,8 @@ Bir endpoint yayımlanmadan önce:
 
 **İstek**
 
-- [ ] Gövde, query, path ve header'daki her alan doğrulanıyor: zorunluluk, tip, uzunluk veya değer sınırı, format ve iş kuralı (bölüm 9).
-- [ ] Bilinmeyen gövde alanları reddediliyor.
+- [ ] Body, query, path ve header'daki her alan doğrulanıyor: zorunluluk, tip, uzunluk veya değer sınırı, format ve iş kuralı (bölüm 9).
+- [ ] Bilinmeyen body alanları reddediliyor.
 - [ ] PATCH ise `application/merge-patch+json` ve `minProperties: 1` kullanıldı.
 - [ ] Değişen bir kayıtsa `If-Match` zorunlu.
 - [ ] Para veya stok etkisi olan bir POST ise `Idempotency-Key` zorunlu.
@@ -1703,7 +1703,7 @@ Bir endpoint yayımlanmadan önce:
 
 - [ ] Başarılı cevap `{ data, meta? }` zarfında.
 - [ ] Oluşturmada `201` + `Location`; asenkron işte `202` + `Location`.
-- [ ] Liste ise sayfalama stratejisi seçildi; sıralama alanları ve varsayılan sıralama yazıldı.
+- [ ] Liste ise pagination stratejisi seçildi; sıralama alanları ve varsayılan sıralama yazıldı.
 - [ ] İlişkili kayıtlar ekranda gösterilecek kadar özet bilgiyle dönüyor.
 
 **Hatalar**
@@ -1711,21 +1711,21 @@ Bir endpoint yayımlanmadan önce:
 - [ ] Dönebilecek tüm status kodları listelendi.
 - [ ] Her business hatasının `code` değeri hata kataloğuna eklendi.
 - [ ] Yetki kuralı (rol ve sahiplik) yazılı.
-- [ ] Kiracı izolasyonu düşünüldü; başka kiracının kaydı 404 dönüyor.
+- [ ] Tenant izolasyonu düşünüldü; başka tenant'ın kaydı 404 dönüyor.
 
 **Sınırlar ve kalite**
 
-- [ ] Liste boyutu, dosya boyutu ve toplu işlem kalem sayısının bir üst sınırı var.
+- [ ] Liste boyutu, dosya boyutu ve batch işlem kalem sayısının bir üst sınırı var.
 - [ ] Rate limit gerekip gerekmediği değerlendirildi.
 - [ ] Sözleşme varsa lint hatasız geçiyor.
 - [ ] Kırıcı değişiklik varsa bilinçli yapıldı; dış istemciler etkileniyorsa versiyonlandı (bölüm 14).
-- [ ] Testler yazıldı: başarılı durum, her hata kodu, doğrulama kurallarının sınır değerleri, yetkisiz erişim ve başka kiracının verisi.
+- [ ] Testler yazıldı: başarılı durum, her hata kodu, doğrulama kurallarının sınır değerleri, yetkisiz erişim ve başka tenant'ın verisi.
 
 ### Kaynaklar
 
 - [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110) — metotlar, status kodları, koşullu istekler
 - [RFC 9457: Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457) — hata formatı
-- [RFC 7396: JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7396) — PATCH gövdesi
+- [RFC 7396: JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7396) — PATCH body'si
 - [RFC 8594: The Sunset HTTP Header](https://www.rfc-editor.org/rfc/rfc8594) — versiyon kapatma
 - [OpenAPI Specification 3.1](https://spec.openapis.org/oas/v3.1.0) — sözleşme formatı
 - [OWASP API Security Top 10](https://owasp.org/API-Security/) — API güvenlik açıkları

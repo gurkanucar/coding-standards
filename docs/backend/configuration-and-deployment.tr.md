@@ -1,14 +1,14 @@
-# Yapılandırma ve Deployment
+# Konfigürasyon ve Deployment
 
 [🇬🇧 English](configuration-and-deployment.md) | 🇹🇷 Türkçe
 
-Bu doküman her tür yapılandırmanın nerede tutulduğunu, ortamların nasıl ayrıldığını ve yeni bir sürümün istekleri düşürmeden, veritabanını bozmadan production'a nasıl çıktığını anlatır. Örnekler Spring Boot'tur ama kurallar her backend için geçerlidir. Deployment platformunun kendisi (varsayılan: Dokploy ile yönetilen Docker Compose) [../architecture/technology-selection/deployment.tr.md](../architecture/technology-selection/deployment.tr.md) içinde seçilir; secret yönetimi ve production sıkılaştırması [../security/secrets-and-configuration.tr.md](../security/secrets-and-configuration.tr.md) ve [../security/infrastructure-and-deployment.tr.md](../security/infrastructure-and-deployment.tr.md) içinde anlatılır. Bu doküman onları tekrar etmez.
+Bu doküman her tür konfigürasyonun nerede tutulduğunu, ortamların nasıl ayrıldığını ve yeni bir sürümün istekleri düşürmeden, veritabanını bozmadan production'a nasıl çıktığını anlatır. Örnekler Spring Boot'tur ama kurallar her backend için geçerlidir. Deployment platformunun kendisi (varsayılan: Dokploy ile yönetilen Docker Compose) [../architecture/technology-selection/deployment.tr.md](../architecture/technology-selection/deployment.tr.md) içinde seçilir; secret yönetimi ve production sıkılaştırması [../security/secrets-and-configuration.tr.md](../security/secrets-and-configuration.tr.md) ve [../security/infrastructure-and-deployment.tr.md](../security/infrastructure-and-deployment.tr.md) içinde anlatılır. Bu doküman onları tekrar etmez.
 
 ## Hızlı kontrol listesi
 
 - [ ] Bootstrap config (DB URL, port'lar) ortamdan gelir; secret'lar vault'tan veya platformun secret store'undan gelir, asla veritabanından ya da git'ten gelmez.
 - [ ] Çalışırken ayarlanabilen değerler (feature flag, eşikler) veritabanında tutulabilir, güvenli varsayılanlarıyla.
-- [ ] Yapılandırma açılışta doğrulanır; zorunlu bir değer eksikse uygulama başlamaz.
+- [ ] Konfigürasyon açılışta doğrulanır; zorunlu bir değer eksikse uygulama başlamaz.
 - [ ] Dört ortam vardır: dev, test, uat, prod. Alt ortamlar prod'a olabildiğince benzer.
 - [ ] Servis stateless'tır ve log'larını stdout'a yazar.
 - [ ] Graceful shutdown açıktır ve platformun durdurma süresi uygulamanın shutdown süresinden uzundur.
@@ -16,16 +16,16 @@ Bu doküman her tür yapılandırmanın nerede tutulduğunu, ortamların nasıl 
 - [ ] Uygulama, sunucu, Docker ve DB bağlantısı UTC'de çalışır; zaman UTC saklanır, sadece sınırlarda çevrilir.
 - [ ] Migration'lar geriye uyumludur: önce genişlet, deploy et, temizliği sonraki sürümde yap.
 - [ ] Her migration'dan (ve elle çalıştırılan her SQL'den) sonra PK, FK, unique constraint ve index'ler doğrulanır.
-- [ ] SQLite veritabanları zamanlanmış olarak, WAL'a uygun bir yöntemle yedeklenir.
+- [ ] SQLite veritabanları bir scheduled job ile, WAL'a uygun bir yöntemle yedeklenir.
 
-## Üç tür yapılandırma
+## Üç tür konfigürasyon
 
 Her ayar aynı yere ait değildir. Soru şudur: kim değiştirir, ne sıklıkla değiştirir ve sızarsa ne olur?
 
 | Tür | Örnekler | Nerede durur | Kim değiştirir |
 | --- | --- | --- | --- |
-| Bootstrap config | DB URL, sunucu port'u, broker host'u, pool boyutu | Ortam değişkenleri (Compose / Dokploy) | Bir deploy |
-| Secret'lar | DB parolası, API key'leri, imzalama anahtarları | Vault (HashiCorp Vault, AWS Secrets Manager) ya da platformun secret store'u, env değişkeni olarak verilir | Rotation; asla kodda elle değil |
+| Bootstrap config | DB URL, sunucu port'u, broker host'u, pool boyutu | Environment variable'lar (Compose / Dokploy) | Bir deploy |
+| Secret'lar | DB parolası, API key'leri, signing key'ler | Vault (HashiCorp Vault, AWS Secrets Manager) ya da platformun secret store'u, environment variable olarak verilir | Rotation; asla kodda elle değil |
 | Runtime config | Feature flag'ler, eşikler, limitler, job'ları açıp kapatan anahtarlar | Veritabanı tablosu, varsayılanı kodda | Bir admin, deploy olmadan |
 
 **Runtime config veritabanında durabilir.** Sistem çalışırken operasyon ya da ürün tarafının değiştirmesi gereken değerler (bir feature flag, rapor kotası, retry limiti) bir tabloda tutulur ve kısa bir TTL ile cache'lenir. Bir flag'i değiştirmek için restart gerekmemelidir.
@@ -55,8 +55,8 @@ Her runtime ayarının kodda bir varsayılanı vardır. Satır yoksa ya da tablo
 
 12-factor kurallarından pratikte en önemli üçü:
 
-- **Config ortamdan gelir.** Aynı image her ortamda çalışır; sadece ortam değişkenleri değişir. Gerçek host ve parolaların image'a gömüldüğü bir `application-prod.yml` olmaz.
-- **Servis stateless'tır.** Kullanıcı oturumu, yüklenen dosya ya da job durumu lokal bellekte veya lokal diskte tutulmaz. Oturumlar DB'ye ya da Redis'e, dosyalar S3'e gider. Her instance her an kapatılabilir ya da eklenebilir; rolling deploy'u ve ölçeklemeyi mümkün kılan budur.
+- **Config ortamdan gelir.** Aynı image her ortamda çalışır; sadece environment variable'lar değişir. Gerçek host ve parolaların image'a gömüldüğü bir `application-prod.yml` olmaz.
+- **Servis stateless'tır.** Kullanıcı session'ı, yüklenen dosya ya da job durumu lokal bellekte veya lokal diskte tutulmaz. Session'lar DB'ye ya da Redis'e, dosyalar S3'e gider. Her instance her an kapatılabilir ya da eklenebilir; rolling deploy'u ve ölçeklemeyi mümkün kılan budur.
 - **Log'lar stdout'a gider.** Uygulama log dosyası ya da rotation yönetmez. Docker stdout'u toplar, platform taşır. Log formatı ve içeriği [observability.tr.md](observability.tr.md) içinde anlatılır.
 
 ## Ortamlar
@@ -135,7 +135,7 @@ Platform seçenekleri, proxy arkasında birden fazla replica ve daha büyük bir
 
 ## Zaman ve timezone
 
-> **Sahadan:** Timezone uyumsuzlukları en sinsi bug kaynaklarından biridir. Bir rapor dünün verisini gösterir, zamanlanmış bir job bir saat kayık çalışır, "bugün oluşturulanlar" filtresi kayıt kaçırır. Geliştiricinin bilgisayarında her şey çalışır, sunucuda bozulur; çünkü laptop, container ve veritabanı üç farklı timezone'dadır.
+> **Sahadan:** Timezone uyumsuzlukları en sinsi bug kaynaklarından biridir. Bir rapor dünün verisini gösterir, bir scheduled job bir saat kayık çalışır, "bugün oluşturulanlar" filtresi kayıt kaçırır. Geliştiricinin bilgisayarında her şey çalışır, sunucuda bozulur; çünkü laptop, container ve veritabanı üç farklı timezone'dadır.
 
 **Kural: UTC sakla, sınırlarda çevir.** Her katman (uygulama, sunucu işletim sistemi, Docker container'ı, veritabanı sunucusu ve DB bağlantısı) UTC'de çalışır. Zaman damgaları UTC anlar olarak saklanır ve taşınır. Yerel saate çevirme sadece sınırlarda olur: istemci değeri gösterirken ya da bir iş kuralı açıkça yerel bir zaman diliminde tanımlıysa.
 
@@ -172,7 +172,7 @@ timedatectl set-timezone UTC
 
 Kodda:
 
-- Zaman noktaları için `Instant` (ya da UTC'de `OffsetDateTime`) kullan. Olay zamanı olan hiçbir şey için `LocalDateTime` kullanma; zaman dilimi yoktur ve sessizce sunucununkini alır.
+- Zaman noktaları için `Instant` (ya da UTC'de `OffsetDateTime`) kullan. Event zamanı olan hiçbir şey için `LocalDateTime` kullanma; zaman dilimi yoktur ve sessizce sunucununkini alır.
 - PostgreSQL'de `timestamp` değil `timestamptz` kullan.
 - Go'da saklamadan ya da karşılaştırmadan önce `.UTC()` çağır, container'da `TZ=UTC` ver.
 - API, REST rehberinde [../api/rest/rest-api-design.tr.md](../api/rest/rest-api-design.tr.md) tanımlandığı gibi `Z` ile ISO 8601 UTC gönderir (`"2026-11-20T09:30:00Z"`). Yerel saate istemci çevirir.
@@ -241,7 +241,7 @@ SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'reports';
 
 SQLite küçük servisler için uygundur ama yedeği dikkat ister. WAL modunda son commit edilen değişiklikler, bir checkpoint onları ana dosyaya taşıyana kadar `-wal` dosyasında durur. Uygulama çalışırken sadece `app.db`'yi kopyalamak eksik ya da tutarsız bir yedek verir.
 
-**Kural: SQLite'ı zamanlanmış olarak ve WAL'a uygun bir yöntemle yedekle.** Online backup API'sini ya da `VACUUM INTO`'yu kullan; ikisi de veritabanı kullanımdayken tutarlı tek bir dosya üretir:
+**Kural: SQLite'ı bir scheduled job ile ve WAL'a uygun bir yöntemle yedekle.** Online backup API'sini ya da `VACUUM INTO`'yu kullan; ikisi de veritabanı kullanımdayken tutarlı tek bir dosya üretir:
 
 ```bash
 # Consistent copy through SQLite's online backup API
@@ -251,7 +251,7 @@ sqlite3 /data/app.db ".backup '/backups/app-$(date -u +%Y%m%dT%H%M%SZ).db'"
 sqlite3 /data/app.db "VACUUM INTO '/backups/app-$(date -u +%Y%m%dT%H%M%SZ).db'"
 ```
 
-Bunu bir scheduler'dan çalıştır (host'ta cron, Dokploy'da zamanlanmış bir görev ya da kilitli bir uygulama içi scheduled job). Yedekler sunucu dışına çıkar, şifrelenir ve geri yükleme testi yapılır; bu kurallar [../security/infrastructure-and-deployment.tr.md](../security/infrastructure-and-deployment.tr.md) içindedir.
+Bunu bir scheduler'dan çalıştır (host'ta cron, Dokploy'da bir scheduled task ya da lock'lu bir uygulama içi scheduled job). Yedekler sunucu dışına çıkar, şifrelenir ve geri yükleme testi yapılır; bu kurallar [../security/infrastructure-and-deployment.tr.md](../security/infrastructure-and-deployment.tr.md) içindedir.
 
 ## Sürüm versiyonlama
 

@@ -56,7 +56,7 @@ String toFilePath(String value) {
   yok sayılır (PNG).
 
 ### 4. Temizlik
-Taramalar cache'e (Android) ya da **Documents** dizinine (iOS) yazılır ve plugin bunları hiç silmez; iOS'ta aynı
+Taramalar cache'e (Android) ya da **Documents** klasörüne (iOS) yazılır ve plugin bunları hiç silmez; iOS'ta aynı
 saniyedeki iki tarama birbirinin üzerine bile yazabilir. Saklanacak dosyalar taşınır, geri kalanı silinir:
 ```dart
 for (final path in paths) {

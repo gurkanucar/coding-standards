@@ -30,12 +30,12 @@ Yardımcı unit testlerle kapsanır (örneğin `test/ids_test.dart`).
 ### 3. Hangi versiyon?
 | Versiyon | İçerik | Kullanım |
 |---|---|---|
-| **v7** | Unix ms zaman damgası + rastgele | **Veritabanı primary key'leri**, mesaj/olay id'leri: oluşturma zamanına göre sıralanır, böylece B-tree index'leri kompakt kalır |
+| **v7** | Unix ms zaman damgası + rastgele | **Veritabanı primary key'leri**, mesaj/event id'leri: oluşturma zamanına göre sıralanır, böylece B-tree index'leri kompakt kalır |
 | **v4** | 122 rastgele bit | Sıranın önemsiz olduğu ya da oluşturma zamanının sızmaması gereken id'ler |
 | **v5** | namespace + isim'in SHA-1'i | Deterministik id'ler: aynı girdi → aynı UUID (idempotency key'leri, harici kaynaklar için id'ler) |
 | v1 / v6 | zaman damgası + node | Eski; kullanılmaz |
 
-İstemcide üretilen id'ler kayıtların offline oluşturulmasına ve iyimser (optimistic) olarak eklenmesine izin verir
+İstemcide üretilen id'ler kayıtların offline oluşturulmasına ve optimistic olarak eklenmesine izin verir
 ([flutter_chat_ui ile Sohbet Ekranları](flutter-chat-ui.tr.md) içindeki sohbet mesajları v7 kullanır).
 
 ### 4. Doğrulama ve ayrıştırma

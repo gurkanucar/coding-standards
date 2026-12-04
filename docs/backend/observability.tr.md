@@ -1,4 +1,4 @@
-# Gözlemlenebilirlik
+# Observability
 
 [🇬🇧 English](observability.md) | 🇹🇷 Türkçe
 
@@ -6,7 +6,7 @@ Bu doküman, bir backend'in ne yaptığını bize nasıl anlattığını kapsar:
 
 ## Hızlı kontrol listesi
 
-- [ ] Log'lar yapılandırılmıştır (production'da JSON) ve stdout'a gider.
+- [ ] Log'lar structured'dır (production'da JSON) ve stdout'a gider.
 - [ ] Log seviyeleri aşağıda tanımlandığı gibi kullanılır; production INFO'da, paket bazlı istisnalarla çalışır.
 - [ ] Her isteğin MDC'de, her log satırında ve hata cevaplarında bir trace id'si vardır.
 - [ ] Trace id async task'lara, scheduled job'lara ve broker mesajlarına taşınır.
@@ -14,21 +14,21 @@ Bu doküman, bir backend'in ne yaptığını bize nasıl anlattığını kapsar:
 - [ ] Büyük veri (dosya içeriği, uzun listeler, tam body'ler) asla loglanmaz; boyutu ve id'si loglanır.
 - [ ] Gürültülü log'lar seviye ve sampling ile kontrol altındadır.
 - [ ] Metrikler Micrometer ile Prometheus/Grafana'ya, hatalar Sentry'ye (ya da benzerine) gider; alert'ler bir insana ulaşır.
-- [ ] Liveness ve readiness probe'ları ayrıdır ve liveness bağımlılıkları kontrol etmez.
+- [ ] Liveness ve readiness probe'ları ayrıdır ve liveness dependency'leri kontrol etmez.
 - [ ] Yavaş sorgular ve N+1 kalıpları log'larda ya da metriklerde görünür.
 
-## 1. Yapılandırılmış log'lar ve doğru seviyeler
+## 1. Structured log'lar ve doğru seviyeler
 
-**Kural:** Log'lar stdout'a yapılandırılmış formatta (production'da JSON, lokalde okunabilir metin) yazılır ve seviyeler tutarlı kullanılır.
+**Kural:** Log'lar stdout'a structured formatta (production'da JSON, lokalde okunabilir metin) yazılır ve seviyeler tutarlı kullanılır.
 
-**Neden:** Yapılandırılmış log'lar kırılgan regex'lerle değil, alan bazında (`traceId`, `userId`, `orderId`) aranıp filtrelenebilir. Tutarlı seviyeler, production'ı INFO'da çalıştırıp yine de önemli olan her şeyi görmeyi mümkün kılar.
+**Neden:** Structured log'lar kırılgan regex'lerle değil, alan bazında (`traceId`, `userId`, `orderId`) aranıp filtrelenebilir. Tutarlı seviyeler, production'ı INFO'da çalıştırıp yine de önemli olan her şeyi görmeyi mümkün kılar.
 
 | Seviye | Ne için | Örnek |
 | --- | --- | --- |
 | `ERROR` | Bir şey başarısız oldu ve ilgi gerekiyor; genelde alert | Ödeme sağlayıcısı tüm retry'lardan sonra 5xx döndü |
 | `WARN` | Beklenmedik ama ele alındı; tekrarlarsa ilgi gerekebilir | Fallback kullanıldı, retry yapıldı, deprecated endpoint çağrıldı |
-| `INFO` | Önemli iş olayları ve yaşam döngüsü | Sipariş oluşturuldu, job başladı/bitti, uygulama ayağa kalktı |
-| `DEBUG` | Geliştirirken ya da teşhis ederken işe yarayan detaylar | Dal kararları, ara değerler |
+| `INFO` | Önemli iş event'leri ve yaşam döngüsü | Sipariş oluşturuldu, job başladı/bitti, uygulama ayağa kalktı |
+| `DEBUG` | Geliştirirken ya da teşhis ederken işe yarayan detaylar | Branch kararları, ara değerler |
 | `TRACE` | Çok detaylı akış; neredeyse hiç açılmaz | Her döngü adımı, ham protokol detayları |
 
 ```yaml
@@ -43,7 +43,7 @@ logging:
     org.hibernate.SQL: WARN
 ```
 
-Bir iş olayı bir kez loglanır, anlamını bilen katmanda (genelde service); controller'da ve repository'de tekrar loglanmaz.
+Bir iş event'i bir kez loglanır, anlamını bilen katmanda (genelde service); controller'da ve repository'de tekrar loglanmaz.
 
 ## 2. Her istekte bir trace id (MDC)
 
@@ -180,13 +180,13 @@ class ReportMetrics {
 }
 ```
 
-Bozulduğunda canı yakan şeyler ölçülür: endpoint başına istek oranı, hata oranı ve gecikme (Spring Boot `http.server.requests`'i hazır verir), dış çağrı gecikmesi ve hataları, kuyruk/outbox birikimi, job süresi ve hataları, connection pool kullanımı. Güvenlik açısından hangi alert'lerin zorunlu olduğu (auth hataları, rate-limit aşımları, 5xx artışları) [loglama ve izleme](../security/logging-and-monitoring.tr.md) dokümanındadır.
+Bozulduğunda canı yakan şeyler ölçülür: endpoint başına istek oranı, hata oranı ve gecikme (Spring Boot `http.server.requests`'i hazır verir), dış çağrı gecikmesi ve hataları, queue/outbox birikimi, job süresi ve hataları, connection pool kullanımı. Güvenlik açısından hangi alert'lerin zorunlu olduğu (auth hataları, rate-limit aşımları, 5xx artışları) [loglama ve izleme](../security/logging-and-monitoring.tr.md) dokümanındadır.
 
 ## 7. Liveness ve readiness
 
-**Kural:** Ayrı liveness ve readiness probe'ları açılır. Liveness "süreç takıldı mı, yeniden başlatılmalı mı?" sorusunu, readiness "şu an trafik alabilir mi?" sorusunu cevaplar. Liveness dış bağımlılıkları kontrol etmez.
+**Kural:** Ayrı liveness ve readiness probe'ları açılır. Liveness "süreç takıldı mı, yeniden başlatılmalı mı?" sorusunu, readiness "şu an trafik alabilir mi?" sorusunu cevaplar. Liveness dış dependency'leri kontrol etmez.
 
-**Neden:** Liveness veritabanını içerirse, kısa bir veritabanı kesintisi orchestrator'ın bütün instance'ları aynı anda yeniden başlatmasına yol açar; bu hiçbir şeyi düzeltmez ve üstüne bir başlangıç fırtınası ekler. Bağımlılıkların doğru yeri readiness'tır: veritabanına ulaşamayan bir instance, ulaşana kadar load balancer'dan çıkarılır. Readiness ayrıca başlangıçta ve graceful shutdown sırasında "hazır değil" bildirir.
+**Neden:** Liveness veritabanını içerirse, kısa bir veritabanı kesintisi orchestrator'ın bütün instance'ları aynı anda yeniden başlatmasına yol açar; bu hiçbir şeyi düzeltmez ve üstüne bir başlangıç fırtınası ekler. Dependency'lerin doğru yeri readiness'tır: veritabanına ulaşamayan bir instance, ulaşana kadar load balancer'dan çıkarılır. Readiness ayrıca başlangıçta ve graceful shutdown sırasında "hazır değil" bildirir.
 
 ```yaml
 management:
@@ -233,12 +233,12 @@ logging:
     org.hibernate.SQL: DEBUG
 ```
 
-Production'da veritabanının kendi araçları tercih edilir: yavaş sorgular için PostgreSQL `log_min_duration_statement`, en pahalı ve en sık sorgular için `pg_stat_statements`. Bunlar servis hangi dilde yazılmış olursa olsun çalışır. Bulunan sorunların nasıl düzeltileceği (fetch join, `@EntityGraph`, projection) [kalıcılık ve sorgular](persistence-and-queries.tr.md) dokümanındadır.
+Production'da veritabanının kendi araçları tercih edilir: yavaş sorgular için PostgreSQL `log_min_duration_statement`, en pahalı ve en sık sorgular için `pg_stat_statements`. Bunlar servis hangi dilde yazılmış olursa olsun çalışır. Bulunan sorunların nasıl düzeltileceği (fetch join, `@EntityGraph`, projection) [persistence ve sorgular](persistence-and-queries.tr.md) dokümanındadır.
 
 ## İlgili dokümanlar
 
 - [Loglama ve izleme](../security/logging-and-monitoring.tr.md): asla loglanmaması gerekenler, audit log'lar, güvenlik alert'leri.
 - [Açık endpoint'ler](../security/exposed-endpoints.tr.md): Actuator'ın açılması ve korunması.
 - [Asenkron işler ve mesajlaşma](async-jobs-and-messaging.tr.md): mesajlarda trace id, job'larda auth context.
-- [Kalıcılık ve sorgular](persistence-and-queries.tr.md): N+1 ve yavaş sorguların düzeltilmesi.
-- [Yapılandırma ve deployment](configuration-and-deployment.tr.md): deploy sırasında graceful shutdown ve probe'lar.
+- [Persistence ve sorgular](persistence-and-queries.tr.md): N+1 ve yavaş sorguların düzeltilmesi.
+- [Konfigürasyon ve deployment](configuration-and-deployment.tr.md): deploy sırasında graceful shutdown ve probe'lar.

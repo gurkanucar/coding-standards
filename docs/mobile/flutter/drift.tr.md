@@ -109,7 +109,7 @@ await transaction(() async {
 Invoke-WebRequest https://github.com/simolus3/sqlite3.dart/releases/download/sqlite3-3.5.2/sqlite3.wasm -OutFile web\sqlite3.wasm
 Copy-Item "$env:LOCALAPPDATA\Pub\Cache\hosted\pub.dev\drift-2.35.0\drift_worker.js" web\drift_worker.js
 ```
-`drift`/`sqlite3` güncellenirken ikisi de güncellenir. `sql.js` wasm'ı çalışmaz. Web'de depolama, tarayıcı desteğine
+`drift`/`sqlite3` güncellenirken ikisi de güncellenir. `sql.js` wasm'ı çalışmaz. Web'de storage, tarayıcı desteğine
 göre OPFS/IndexedDB kullanır.
 
 ### 6. UI — `lib/storage/drift/todos_page.dart`
@@ -183,7 +183,7 @@ test('insert, toggle and delete a todo', () async {
 Bellek içi SQLite, masaüstü host'larda `flutter test` ile çalışır (`sqlite3` hook'ları tarafından paketlenir).
 
 ## Notlar
-- Her veritabanı dosyası için **tek** `AppDatabase` instance'ı tutulur; aynı dosyada birden fazla instance kilit
+- Her veritabanı dosyası için **tek** `AppDatabase` instance'ı tutulur; aynı dosyada birden fazla instance lock
   hatalarına yol açar (drift uyarı basar).
 - `drift_dev` ve `hive_ce_generator` (bkz. [Hive](hive.tr.md)) aynı `build_runner` kurulumunu paylaşabilir (uyumlu
   analyzer 14 / build 4).

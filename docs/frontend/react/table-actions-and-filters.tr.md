@@ -8,7 +8,7 @@ Liste ekranları aynı problemleri tekrar eder: kaç satır aksiyonu gösterilec
 | ------------------------- | ------------------------------------------------------------------------------ |
 | Satır aksiyonları         | İki veya üç aksiyon satıra sığar; fazlası taşma menüsüne gider                 |
 | Filtre seçenekleri        | Değerlerin sahibi sunucuysa fetch edilir, küme kapalıysa sabit tutulur         |
-| Filtreleme ve sıralama    | Sayfalama sunucu taraflıysa her zaman sunucu taraflı                           |
+| Filtreleme ve sıralama    | Pagination sunucu taraflıysa her zaman sunucu taraflı                          |
 | Detay görünümleri         | Paylaşılabilir görünüm için route, hızlı görünüm için modal veya drawer        |
 
 ## Satır aksiyonları
@@ -64,7 +64,7 @@ export function postCategoriesQueryOptions() {
 export const POST_AUTHOR_OPTIONS = [1, 2, 3, 4] as const
 ```
 
-Seçenekler ekrandaki satırlardan türetilmez. Bu cazip üçüncü seçenek sunucu taraflı sayfalamada yanlıştır: kullanıcıya yalnızca o an mevcut sayfada bulunan değerler sunulur.
+Seçenekler ekrandaki satırlardan türetilmez. Bu cazip üçüncü seçenek sunucu taraflı pagination'da yanlıştır: kullanıcıya yalnızca o an mevcut sayfada bulunan değerler sunulur.
 
 ## İki yer, tek state
 
@@ -118,7 +118,7 @@ Yazılan filtreleri debounce etmek ikinci türün çoğunu ortadan kaldırır. B
 
 ## Kolonları gizlemek
 
-Kolon görünürlüğü paylaşılabilir liste state'i değil, kişisel bir tercihtir. Bu yüzden URL'e değil, kalıcı store'a yazılır:
+Kolon görünürlüğü paylaşılabilir liste state'i değil, kişisel bir tercihtir. Bu yüzden URL'e değil, persist edilen store'a yazılır:
 
 ```ts
 const { hiddenKeys, resetColumns, toggleColumn, visibleColumns } = useColumnVisibility<PostDto>(
@@ -131,11 +131,11 @@ Kayıtlı bir girdisi olmayan tablo, sayfasının verdiği varsayılanlara döne
 
 Bu, state'in üçe bölünmesini tamamlar:
 
-| State                                  | Yeri                |
-| -------------------------------------- | ------------------- |
-| Listenin ne gösterdiği                 | URL                 |
-| Kullanıcının onu nasıl görmeyi seçtiği | Kalıcı store        |
-| Sayfayla birlikte kaybolan             | `useState`          |
+| State                                  | Yeri                 |
+| -------------------------------------- | -------------------- |
+| Listenin ne gösterdiği                 | URL                  |
+| Kullanıcının onu nasıl görmeyi seçtiği | Persist edilen store |
+| Sayfayla birlikte kaybolan             | `useState`           |
 
 ## Filtre tipleri
 
@@ -156,7 +156,7 @@ Bazı backend'ler panelin sunduğu filtrelerin yalnızca bir kısmını destekle
 const filteringEnabled = FEATURE_FLAGS.mockPostsApi
 ```
 
-Feature flag tam olarak bunun içindir: aynı kod her yere gider, hangi yeteneğin açık olacağına environment karar verir. Panelin dayandığı alanlar (örneğin `category`, `views`, `publishedAt`) aynı nedenle DTO'da isteğe bağlıdır, çünkü her backend bunları dönmez. Bkz. [Ortam Yapılandırması](environment-configuration.tr.md).
+Feature flag tam olarak bunun içindir: aynı kod her yere gider, hangi yeteneğin açık olacağına environment karar verir. Panelin dayandığı alanlar (örneğin `category`, `views`, `publishedAt`) aynı nedenle DTO'da isteğe bağlıdır, çünkü her backend bunları dönmez. Bkz. [Environment Konfigürasyonu](environment-configuration.tr.md).
 
 ## Referans
 

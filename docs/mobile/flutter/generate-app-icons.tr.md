@@ -97,7 +97,7 @@ flutter clean
 flutter run -d windows   # check title bar + taskbar icon
 flutter run -d chrome    # hard refresh (Ctrl+Shift+R) — favicon is cached aggressively
 ```
-- Android: önce eski uygulamayı kaldırın; launcher'lar ikonları önbellekte tutar.
+- Android: önce eski uygulamayı kaldırın; launcher'lar ikonları cache'te tutar.
 - iOS/macOS: eski ikon kalıyorsa Xcode'da build klasörünü temizleyin.
 
 ## Notlar

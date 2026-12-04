@@ -85,8 +85,8 @@ yüzden ortak tek bir yardımcıyla eşleştirilir (örneğin `lib/speech/locale
 `setVoice`'tan sonra dili değiştirmek eski sesi korur → yeni dilin bir sesi de ayarlanır (veya ses temizlenir:
 `clearVoice()` sadece Android/iOS'ta vardır).
 
-**Web:** tarayıcılar sesleri tembel (lazy) yükler; ilk `getLanguages` çağrısı boş dönebilir. Birkaç kez yeniden
-denenir.
+**Web:** tarayıcılar sesleri tembel (lazy) yükler; ilk `getLanguages` çağrısı boş dönebilir. Birkaç kez retry
+edilir.
 
 ### 5. Konuşma
 

@@ -16,7 +16,7 @@ Bu doküman, uygulamaların nasıl paketlendiğini, deploy edildiğini ve çalı
 
 Her servis bir container'da çalışır. Sistemin tamamı (uygulama, veritabanı, Redis, identity provider, reverse proxy) kodla birlikte versiyonlanan bir `compose.yaml` dosyasında tanımlanır. Bu şunları sağlar:
 
-- **Her ortam için tek tanım:** aynı dosya (ortama özel değişkenlerle) laptop'ta, staging'de ve production'da çalışır.
+- **Her ortam için tek tanım:** aynı dosya (ortama özel environment variable'larla) laptop'ta, staging'de ve production'da çalışır.
 - **Basit operasyon:** çoğu sistem için `docker compose up -d`, loglar, restart'lar ve health check'ler yeterlidir.
 - **Düşük maliyet:** tek bir VPS, küçük veya orta ölçekli bir ürünün tamamını çalıştırabilir.
 
@@ -24,11 +24,11 @@ Compose'u sunucularda işletmek için **Dokploy** kullanılır. Kendi VPS'inize 
 
 - Git tabanlı deploy (bir branch'e push edilir, uygulama build edilip deploy edilir) ve webhook'lar.
 - Dahili reverse proxy'si (Traefik) üzerinden otomatik TLS sertifikalı domain'ler.
-- Tek tıkla veritabanları (PostgreSQL, Redis ve diğerleri) ve S3 uyumlu depolamaya zamanlanmış yedekler.
-- Docker Compose deploy'ları, ortam değişkenleri ve secret'lar tek panelden.
+- Tek tıkla veritabanları (PostgreSQL, Redis ve diğerleri) ve S3 uyumlu storage'a zamanlanmış yedekler.
+- Docker Compose deploy'ları, environment variable'lar ve secret'lar tek panelden.
 - Tek bir Dokploy kurulumundan yönetilen birden çok sunucu.
 
-**Neden Kubernetes değil:** çoğu projede olmayan problemleri (çok node'a dağıtım, büyük ölçekte kendini onarma, bir cluster'ı paylaşan çok sayıda ekip) çözer ve ciddi operasyon bilgisi ve zaman ister. Compose üzerinde bir modular monolith (bkz. [architecture-style.tr.md](architecture-style.tr.md)) küçük, orta ve büyük ölçekteki ihtiyaçların çoğunu karşılar.
+**Neden Kubernetes değil:** çoğu projede olmayan problemleri (çok sayıda node'a scheduling, büyük ölçekte kendini onarma, bir cluster'ı paylaşan çok sayıda ekip) çözer ve ciddi operasyon bilgisi ve zaman ister. Compose üzerinde bir modular monolith (bkz. [architecture-style.tr.md](architecture-style.tr.md)) küçük, orta ve büyük ölçekteki ihtiyaçların çoğunu karşılar.
 
 ## Seçenekler
 
@@ -43,7 +43,7 @@ Compose'u sunucularda işletmek için **Dokploy** kullanılır. Kendi VPS'inize 
 
 - **Ne zaman seçilir:** Compose'u sunucularda işletmenin varsayılan yolu olarak, her ölçekte.
 - **Sinyaller:** script yazmadan git push ile deploy, TLS ve veritabanı yedeği isteniyor; birkaç uygulama veya ortam aynı sunucuyu paylaşıyor; uzman olmayanların da deploy yapması gerekiyor.
-- **Trade-off'lar:** güncel tutulacak ve yedeklenecek (kendi yapılandırması) bir bileşen daha. Panel sizin sunucunuzda çalışır ve korunmalıdır (güçlü kimlik bilgileri, kısıtlı erişim). Çoklu sunucu ve ölçekleme özellikleri, Kubernetes'ten daha basit ve daha az yetenekli olan Docker Swarm üzerine kuruludur.
+- **Trade-off'lar:** güncel tutulacak ve yedeklenecek (kendi konfigürasyonu) bir bileşen daha. Panel sizin sunucunuzda çalışır ve korunmalıdır (güçlü kimlik bilgileri, kısıtlı erişim). Çoklu sunucu ve ölçekleme özellikleri, Kubernetes'ten daha basit ve daha az yetenekli olan Docker Swarm üzerine kuruludur.
 - **Çalıştırma maliyeti:** panel ve proxy'si için az miktarda sunucu kaynağı; self-hosted kullanımda lisans maliyeti yok.
 
 ### Kubernetes (varsayılan değil)
@@ -57,7 +57,7 @@ Compose'u sunucularda işletmek için **Dokploy** kullanılır. Kendi VPS'inize 
 
 Bunlar örnek senaryolardır, gerçek projeler değildir.
 
-- **Senaryo:** küçük bir ekip için dahili araç. **Ölçek:** Küçük. **Kısıtlar:** ucuz VPS, tek geliştirici. **Seçim:** Dokploy üzerinden tek VPS'te Docker Compose, veritabanı yedekleri S3 uyumlu depolamaya. **Neden:** operasyon işi olmadan git push ile deploy ve TLS.
+- **Senaryo:** küçük bir ekip için dahili araç. **Ölçek:** Küçük. **Kısıtlar:** ucuz VPS, tek geliştirici. **Seçim:** Dokploy üzerinden tek VPS'te Docker Compose, veritabanı yedekleri S3 uyumlu storage'a. **Neden:** operasyon işi olmadan git push ile deploy ve TLS.
 - **Senaryo:** bir API, bir React SPA ve PostgreSQL'den oluşan SaaS. **Ölçek:** Orta. **Kısıtlar:** tek ekip, staging ve production. **Seçim:** iki ortamlı Dokploy; yük arttığında veritabanı kendi sunucusuna. **Neden:** her yerde aynı Compose dosyaları, ayrım sadece ölçümle gerektiği yerde.
 - **Senaryo:** kendi kaynaklarına ihtiyaç duyan ağır bir raporlama modülü olan ürün. **Ölçek:** Büyük. **Kısıtlar:** birkaç ekip, modül kendi temposunda deploy ediliyor. **Seçim:** modül ayrı bir servis olarak çıkarılır, aynı Dokploy kurulumu üzerinden ayrı bir sunucuda kendi Compose uygulaması olarak deploy edilir. **Neden:** yeni bir platform olmadan bağımsız deploy ve ölçekleme.
 - **Senaryo:** altyapısı zaten managed bir Kubernetes cluster'ı olan bir müşteri. **Ölçek:** Büyük. **Kısıtlar:** müşteri politikası. **Seçim:** aynı container image'larıyla Kubernetes. **Neden:** müşterinin mevcut platformu belirler; Compose için build edilen image'lar değişmeden çalışır.
@@ -83,8 +83,8 @@ Kubernetes otomatik bir sonraki adım değildir; sadece yukarıdaki seçeneğind
 ## Anti-pattern'ler
 
 - Container çalıştırmak yerine runtime'ları ve servisleri sunucuya elle kurmak.
-- Ortam değişkenli tek bir Compose tanımı yerine geliştirme ve production için farklı kurulumlar.
-- Secret'ları `compose.yaml`'a veya image'lara commit etmek; yerleri ortam değişkenleri veya panelin secret deposudur.
+- Environment variable'lı tek bir Compose tanımı yerine geliştirme ve production için farklı kurulumlar.
+- Secret'ları `compose.yaml`'a veya image'lara commit etmek; yerleri environment variable'lar veya panelin secret store'udur.
 - Volume'u veya test edilmiş yedeği olmayan veritabanı container'ları.
 - Yeni bir proje için "ölçeğe hazır olmak için" Kubernetes seçmek.
 - Production'da `latest` image tag'ini kullanmak; deploy'lar tekrarlanabilir olmalıdır.

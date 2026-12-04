@@ -155,7 +155,7 @@ flutter gen-l10n    # also runs automatically on flutter run / build / hot reloa
 `lib/l10n/` altındaki çıktı: `app_localizations.dart`, `app_localizations_en.dart`, `app_localizations_tr.dart`.
 Bu dosyalar commit'lenir — temiz bir checkout'ta `gen-l10n` çalışana kadar uygulama onlarsız derlenmez.
 
-### 6. `MaterialApp`'i yapılandır
+### 6. `MaterialApp`'i konfigüre et
 
 > **`package:material_ui` kullanan uygulamalar** ([Go Router](go-router.tr.md#material_ui-geçişi)):
 > üretilen `AppLocalizations.localizationsDelegates` hâlâ `flutter_localizations`'ın Material/Cupertino
@@ -227,7 +227,7 @@ class MainApp extends StatelessWidget {
 localeNotifier.value = const Locale('tr');
 localeNotifier.value = null; // back to system language
 ```
-- Seçim kalıcı hale getirilir (ör. `shared_preferences`) ve `main()` içinde `runApp`'ten önce geri yüklenir.
+- Seçim persist edilir (ör. `shared_preferences`) ve `main()` içinde `runApp`'ten önce geri yüklenir.
 - Gerçek bir uygulamada bu değer global yerine state management içinde (Riverpod/Bloc/Provider) tutulur.
 
 **c) Bayraklı dil seçici (önerilen):**
@@ -427,7 +427,7 @@ final languageCode = Localizations.localeOf(context).languageCode;
 - `AppLocalizations.of(context)` `MaterialApp`'in **altındaki** bir context ister — `MainApp.build`
   içinde çalışmaz (orada `onGenerateTitle` kullanılır).
 
-### 8. Platform yapılandırması
+### 8. Platform konfigürasyonu
 
 **iOS / macOS — App Store ve sistem dil ayarları için zorunludur.**
 `ios/Runner/Info.plist` ve `macos/Runner/Info.plist` dosyalarında `<dict>` içine eklenir:

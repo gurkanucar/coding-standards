@@ -1,8 +1,8 @@
-# Secret'lar ve Yapılandırma
+# Secret'lar ve Konfigürasyon
 
 [🇬🇧 English](secrets-and-configuration.md) | 🇹🇷 Türkçe
 
-Bu doküman secret'ların nerede tutulduğunu ve uygulamanın production'da nasıl yapılandırıldığını anlatır. Gerçek sızıntıların çoğu zekice saldırılardan gelmez. Git'e push edilmiş bir key'den, Docker image'ına kopyalanmış bir `.env`'den, içine private key konmuş "public" bir build değişkeninden ya da hâlâ geliştirme varsayılanlarıyla çalışan bir production sunucusundan gelir. Bu hataları yapmak kolaydır, otomatik tarayıcılarla bulmak da kolaydır ve saldırganlar bunları gerçekten arar.
+Bu doküman secret'ların nerede tutulduğunu ve uygulamanın production'da nasıl konfigüre edildiğini anlatır. Gerçek sızıntıların çoğu zekice saldırılardan gelmez. Git'e push edilmiş bir key'den, Docker image'ına kopyalanmış bir `.env`'den, içine private key konmuş "public" bir build değişkeninden ya da hâlâ geliştirme varsayılanlarıyla çalışan bir production sunucusundan gelir. Bu hataları yapmak kolaydır, otomatik tarayıcılarla bulmak da kolaydır ve saldırganlar bunları gerçekten arar.
 
 ## Hızlı kontrol listesi
 
@@ -15,14 +15,14 @@ Bu doküman secret'ların nerede tutulduğunu ve uygulamanın production'da nas�
 - [ ] CORS açık bir origin listesi kullanır; credential'a izin verilirken isteğin `Origin`'i asla geri yansıtılmaz.
 - [ ] Hiçbir serviste varsayılan şifre (`postgres/postgres`, `guest/guest`, `admin/admin`) yoktur, "iç" servislerde bile.
 - [ ] Güvenlik header'ları (HSTS, `X-Content-Type-Options`, `frame-ancestors`) set edilir ve kapatılmaz.
-- [ ] Yapılandırma açılışta doğrulanır; zorunlu bir secret eksikse uygulama başlamaz.
-- [ ] Uygulamanın kendi secret'ları veritabanından değil vault'tan veya environment'tan gelir; veritabanındaki kiracıya özel secret'lar, veritabanı dışında tutulan bir key ile şifrelenir.
+- [ ] Konfigürasyon açılışta doğrulanır; zorunlu bir secret eksikse uygulama başlamaz.
+- [ ] Uygulamanın kendi secret'ları veritabanından değil vault'tan veya environment'tan gelir; veritabanındaki tenant'a özel secret'lar, veritabanı dışında tutulan bir key ile şifrelenir.
 
 ## Git'e commit edilmiş secret'lar
 
-**Hata:** API key, veritabanı şifresi veya JWT imzalama key'i kaynak koda ya da bir config dosyasına yazılıp push edilir. Sonra biri fark eder ve yeni bir commit'le satırı siler.
+**Hata:** API key, veritabanı şifresi veya JWT signing key'i kaynak koda ya da bir config dosyasına yazılıp push edilir. Sonra biri fark eder ve yeni bir commit'le satırı siler.
 
-**Neden tehlikeli:** Git her versiyonu saklar. Dosyayı silmek sadece son commit'i değiştirir; secret hâlâ geçmiştedir, her clone'da, fork'larda, CI cache'lerinde ve belki public bir mirror'da durur. Botlar public repository'leri push'tan dakikalar sonra key kalıpları için tarar. Sızmış bir JWT imzalama key'i, herkesin herhangi bir kullanıcı adına geçerli token üretmesini sağlar; sızmış bir cloud key'i ile maliyet çıkarılabilir veya veri okunabilir.
+**Neden tehlikeli:** Git her versiyonu saklar. Dosyayı silmek sadece son commit'i değiştirir; secret hâlâ geçmiştedir, her clone'da, fork'larda, CI cache'lerinde ve belki public bir mirror'da durur. Botlar public repository'leri push'tan dakikalar sonra key kalıpları için tarar. Sızmış bir JWT signing key'i, herkesin herhangi bir kullanıcı adına geçerli token üretmesini sağlar; sızmış bir cloud key'i ile maliyet çıkarılabilir veya veri okunabilir.
 
 ```ts
 // ❌ secret in source code; "fixing" it later with another commit does not remove it from history
@@ -66,13 +66,13 @@ Bir secret commit edildiyse onu **sızmış** kabul edin: önce rotate edin (yen
 !.env.example
 ```
 
-`.env.example` her değişkeni sahte bir değerle listeler (`JWT_SECRET=change-me`). Gerçek değerler deployment platformunda (Dokploy environment ayarları, CI secret'ları) veya bir secret manager'da durur. React kurulumu için [Ortam Yapılandırması](../frontend/react/environment-configuration.tr.md) dokümanına bakın.
+`.env.example` her değişkeni sahte bir değerle listeler (`JWT_SECRET=change-me`). Gerçek değerler deployment platformunda (Dokploy environment ayarları, CI secret'ları) veya bir secret manager'da durur. React kurulumu için [Environment Konfigürasyonu](../frontend/react/environment-configuration.tr.md) dokümanına bakın.
 
 **Nasıl yakalanır:** `git ls-files | grep -E '(^|/)\.env'` sadece `.env.example` yazdırmalıdır. Önceki bölümdeki secret tarayıcı bunu da yakalar.
 
 ## Public build değişkenlerini secret sanmak
 
-**Hata:** Private bir key "environment değişkeni olduğu için gizli" diye `VITE_STRIPE_SECRET_KEY`, `NEXT_PUBLIC_API_SECRET` veya `--dart-define=API_SECRET=...` içine konur.
+**Hata:** Private bir key "environment variable olduğu için gizli" diye `VITE_STRIPE_SECRET_KEY`, `NEXT_PUBLIC_API_SECRET` veya `--dart-define=API_SECRET=...` içine konur.
 
 **Neden tehlikeli:** Bu değişkenler **istemci build'ine gömülür**. Vite, `import.meta.env.VITE_*` ifadesini JavaScript bundle'ında değerin kendisiyle değiştirir; Next.js `NEXT_PUBLIC_*` için aynısını yapar; Flutter `--dart-define` değerleri uygulama binary'sine derlenir. Herkes DevTools'u açıp bundle'ı okuyarak ya da APK/IPA'yı açarak değeri alabilir. Obfuscation bunu yavaşlatır ama engellemez.
 
@@ -150,7 +150,7 @@ app.onError((err, c) => {
 });
 ```
 
-Spring Boot'ta production profilinde `server.error.include-stacktrace=never`, `server.error.include-message=never` ve `server.error.include-exception=false` kalmalıdır (bunlar varsayılandır; hata, bunları ortak bir `application.yml`'da açmaktır). Hata gövdesinin formatı [REST API Tasarım Rehberi](../api/rest/rest-api-design.tr.md)'nde tanımlıdır.
+Spring Boot'ta production profilinde `server.error.include-stacktrace=never`, `server.error.include-message=never` ve `server.error.include-exception=false` kalmalıdır (bunlar varsayılandır; hata, bunları ortak bir `application.yml`'da açmaktır). Hata body'sinin formatı [REST API Tasarım Rehberi](../api/rest/rest-api-design.tr.md)'nde tanımlıdır.
 
 **Nasıl yakalanır:** Yakalanmamış bir hata üreten ve cevapta `stack`, `exception` veya SQL metni olmadığını doğrulayan bir test yazın. Review'da cevaba yazılan `err.stack`, `e.getMessage()` ve `err.Error()` ifadelerini arayın.
 
@@ -179,7 +179,7 @@ Actuator, pprof, Swagger UI/OpenAPI, heap ve thread dump detayları [Dışarıya
 
 **Hata:** Tarayıcı `Access-Control-Allow-Origin: *` ile credential'ı birlikte reddeder; geliştirici bunu, credential'a hâlâ izin verirken isteğin gönderdiği `Origin`'i aynen geri yansıtarak "düzeltir".
 
-**Neden tehlikeli:** Credential'la birlikte origin'i yansıtmak, **herhangi bir** sitenin kullanıcının cookie'leriyle yetkili istek atıp cevapları okuyabilmesi demektir. Oturumu açıkken kötü niyetli bir sayfayı ziyaret eden kullanıcının profili, siparişleri veya token'ları sessizce okunabilir. Credential olmadan `*`, gerçekten public ve salt okunur veri için sorun değildir; same-origin policy'yi kıran şey credential'la birleşimidir.
+**Neden tehlikeli:** Credential'la birlikte origin'i yansıtmak, **herhangi bir** sitenin kullanıcının cookie'leriyle yetkili istek atıp cevapları okuyabilmesi demektir. Session'ı açıkken kötü niyetli bir sayfayı ziyaret eden kullanıcının profili, siparişleri veya token'ları sessizce okunabilir. Credential olmadan `*`, gerçekten public ve salt okunur veri için sorun değildir; same-origin policy'yi kıran şey credential'la birleşimidir.
 
 ```ts
 // ❌ Hono: reflects any origin and allows cookies
@@ -255,7 +255,7 @@ Hono'da hazır `secureHeaders()` middleware'ini kullanın (`import { secureHeade
 
 ## Veritabanında düz metin olarak saklanan secret'lar
 
-**Hata:** API key'leri, SMTP şifreleri, webhook secret'ları veya kiracıya özel entegrasyon bilgileri, "veritabanı zaten korunuyor" diye bir ayarlar tablosunda düz metin olarak tutulur. Bazen uygulamanın kendi başlangıç secret'ları da oraya düşer.
+**Hata:** API key'leri, SMTP şifreleri, webhook secret'ları veya tenant'a özel entegrasyon bilgileri, "veritabanı zaten korunuyor" diye bir ayarlar tablosunda düz metin olarak tutulur. Bazen uygulamanın kendi başlangıç secret'ları da oraya düşer.
 
 **Neden tehlikeli:** Veritabanları sanıldığından çok daha fazla kopyalanır: backup'lar, debug için alınan dump'lar, read replica'lar, BI araçları, staging'e yapılan geri yüklemeler. Her kopya başka sistemlere ait çalışan kimlik bilgilerini taşır; tek bir SQL injection veya sızan bir backup, ödeme sağlayıcısının, mail hesabının ve entegre edilen her müşteri sisteminin ele geçirilmesine dönüşür.
 
@@ -293,8 +293,8 @@ public class EncryptedStringConverter implements AttributeConverter<String, Stri
 ```
 
 - Uygulamanın kendi secret'ları (veritabanı şifresi, JWT key'i, sağlayıcı key'leri) açılışta bir secret store'dan gelir (HashiCorp Vault, AWS Secrets Manager veya küçük projelerde Dokploy'un environment ayarları). Veritabanında da repository'de de durmazlar.
-- Gizli olmayan runtime ayarları (feature flag'ler, eşikler, limitler) veritabanında durabilir ve deploy olmadan değiştirilebilir. Başlangıç yapılandırması (veritabanına nasıl ulaşılacağı) duramaz.
-- Kiracı başına saklanması gereken secret'lar, veritabanının dışında (vault veya KMS) tutulan bir key ile şifrelenir; böylece tek başına bir veritabanı kopyası işe yaramaz. Java örneği Google Tink'in `Aead`'ini kullanır; veritabanı dışından gelen bir key ile yapılan her authenticated encryption (AES-GCM) aynı şekilde çalışır.
+- Gizli olmayan runtime ayarları (feature flag'ler, eşikler, limitler) veritabanında durabilir ve deploy olmadan değiştirilebilir. Başlangıç konfigürasyonu (veritabanına nasıl ulaşılacağı) duramaz.
+- Tenant başına saklanması gereken secret'lar, veritabanının dışında (vault veya KMS) tutulan bir key ile şifrelenir; böylece tek başına bir veritabanı kopyası işe yaramaz. Java örneği Google Tink'in `Aead`'ini kullanır; veritabanı dışından gelen bir key ile yapılan her authenticated encryption (AES-GCM) aynı şekilde çalışır.
 - Kendi kullanıcılarınızın şifreleri asla şifrelenmez, hash'lenir; bkz. [authentication-and-sessions](authentication-and-sessions.tr.md).
 
 **Nasıl yakalanır:** Şemada `*password*`, `*secret*`, `*token*`, `*api_key*` adlı kolonları arayın ve her birinin hash ya da şifreli metin olduğunu kontrol edin. Bir backup'ı test ortamına geri yükleyip neyin okunabildiğine bakın.

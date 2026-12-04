@@ -2,7 +2,7 @@
 
 [🇬🇧 English](project-layout.md) | 🇹🇷 Türkçe
 
-Bu rehber, [Proje Yapısı](../../architecture/project-structure.tr.md) dokümanındaki ortak kuralların full-stack bir TypeScript monorepo'da nasıl göründüğünü anlatır: tek bir pnpm workspace içinde bir Hono API'si, bir React (Vite) SPA'sı ve ikisinin arasında Zod ile yazılmış bir contracts paketi. Buradaki her şey referans projeden alınmıştır. Referans proje feature bazlı bir modüler monolittir; örnek dikey dilimi `todos`, ikinci modülü `identity`'dir (auth, kullanıcılar, roller). Kalıcılık detayları [Kalıcılık ve Sorgu Performansı](../persistence-and-queries.tr.md), job'lar ve event'ler [Asenkron İşler, Scheduler ve Mesajlaşma](../async-jobs-and-messaging.tr.md) dokümanındadır.
+Bu rehber, [Proje Yapısı](../../architecture/project-structure.tr.md) dokümanındaki ortak kuralların full-stack bir TypeScript monorepo'da nasıl göründüğünü anlatır: tek bir pnpm workspace içinde bir Hono API'si, bir React (Vite) SPA'sı ve ikisinin arasında Zod ile yazılmış bir contracts paketi. Buradaki her şey referans projeden alınmıştır. Referans proje feature bazlı bir modüler monolittir; örnek dikey dilimi `todos`, ikinci modülü `identity`'dir (auth, kullanıcılar, roller). Persistence detayları [Persistence ve Sorgu Performansı](../persistence-and-queries.tr.md), job'lar ve event'ler [Asenkron İşler, Scheduler ve Mesajlaşma](../async-jobs-and-messaging.tr.md) dokümanındadır.
 
 ## Klasör yapısı
 
@@ -55,7 +55,7 @@ Server, package.json `imports` alias'larını kullanır: `#platform/*` `src/plat
 | `<name>.repo.ts` | İsimli sorgu fonksiyonları, generic base repository yok. Her imzada tenant id var. Schema dışında Drizzle'a dokunan tek dosya | schema, `#platform/db/*` |
 | `<name>.policy.ts` | `Actor` ve kaydın saf fonksiyonları olarak yetki kuralları | `#modules/identity`, contracts |
 | `<name>.mapper.ts` | Row -> DTO. Row'ların wire formatına dönüştüğü tek yer | schema tipleri, contracts |
-| `use-cases/` | Akış: yükle, policy'yi kontrol et, transaction içinde yaz, event yayınla. DTO değil row döner | repo, policy, platform |
+| `use-cases/` | Akış: yükle, policy'yi kontrol et, transaction içinde yaz, event publish et. DTO değil row döner | repo, policy, platform |
 | `<name>.routes.ts` | Hono route'ları: contract şemalarıyla doğrula, tek bir use case çağır, map'le, cevap dön | use case tipleri, mapper, contracts |
 | `jobs/*.job.ts` | `defineJob(...)` tanımı ve handler factory'si | contracts, platform |
 | `__tests__/` | Integration testleri (gerçek Postgres), HTTP contract testleri, policy unit testleri | modül içi dosyalar, `test/env.ts` |
@@ -105,7 +105,7 @@ export const createTodosRoutes = (uc: TodoUseCases, requireAuth: RequireAuth) =>
     );
 ```
 
-3. **Use case.** Kaydı tenant içinde yükler, policy'yi kontrol eder, yazma ve event yayınlamayı tek transaction'da yapar.
+3. **Use case.** Kaydı tenant içinde yükler, policy'yi kontrol eder, yazma ve event publish etmeyi tek transaction'da yapar.
 
 ```ts
 // modules/todos/use-cases/todo-use-cases.ts
@@ -167,7 +167,7 @@ export const toTodoDto = (r: TodoRow): TodoDto => ({
 });
 ```
 
-6. **Modül index'i ve bağlama.** Modül kendini açık bağımlılıklardan kurar; `container.ts` her şeyi elle oluşturur, `app.ts` route'ları mount eder.
+6. **Modül index'i ve bağlama.** Modül kendini açık dependency'lerden kurar; `container.ts` her şeyi elle oluşturur, `app.ts` route'ları mount eder.
 
 ```ts
 // modules/todos/index.ts
@@ -206,7 +206,7 @@ mutationFn: async (v: { todo: TodoDto; patch: { title?: string; completed?: bool
 
 ## Web tarafı
 
-Web uygulaması [Feature Paket Mimarisi](../../frontend/react/feature-architecture.tr.md) dokümanını izler. Feature isimleri server modül isimleriyle aynıdır: server'da `modules/todos`, web'de `features/todos`, contracts'ta `todos.ts` ve i18n kataloglarında `todos` anahtarı.
+Web uygulaması [Feature Paket Mimarisi](../../frontend/react/feature-architecture.tr.md) dokümanını izler. Feature isimleri server modül isimleriyle aynıdır: server'da `modules/todos`, web'de `features/todos`, contracts'ta `todos.ts` ve i18n kataloglarında `todos` key'i.
 
 - `features/<name>/api/` query option factory'lerini, bir key factory'yi (`todoKeys`) ve mutation hook'larını tutar. `api`'yi sadece bu klasör çağırır.
 - `features/<name>/components/` sayfayı ve parçalarını tutar.
@@ -229,11 +229,11 @@ export const Route = createFileRoute('/_authed/todos')({
 ## Diğer modüllerle konuşmak
 
 - **Çağrılar aşağı gider.** Bir modül başka bir modülü sadece `#modules/<name>` (onun `index.ts`'i) üzerinden ve sadece o modül daha alt seviyedeyse import edebilir. `todos` (seviye 1), `canActOn` ve `hasPermission`'ı `#modules/identity`'den (seviye 0) import eder, `requireAuth`'u ise deps üzerinden alır.
-- **Event'ler yukarı gider.** Alt seviyedeki bir modül üsttekini asla import etmez. Bir event yayınlar, üstteki modül ona abone olur. Seviyeler `.dependency-cruiser.cjs` içindeki `MODULE_LEVELS`'tadır.
+- **Event'ler yukarı gider.** Alt seviyedeki bir modül üsttekini asla import etmez. Bir event publish eder, üstteki modül ona subscribe olur. Seviyeler `.dependency-cruiser.cjs` içindeki `MODULE_LEVELS`'tadır.
 - **Paylaşılan tablo yok.** Bir modül başka bir modülün schema'sını import etmez, tablolarını sorgulamaz. Veriye ihtiyacı varsa sahibi olan modül `index.ts`'ten bir fonksiyon export eder.
-- **Event'ler outbox kullanır.** `events.publish(tx, event)`, domain transaction'ı içinde her abone için bir pg-boss job'ı kuyruğa ekler; böylece yazma ve job birlikte commit olur. pg-boss transactional olduğu için ayrı bir outbox tablosu yoktur. Teslimat at-least-once'tır; handler'lar `eventId`'ye göre idempotent'tir.
+- **Event'ler outbox kullanır.** `events.publish(tx, event)`, domain transaction'ı içinde her subscriber için bir pg-boss job'ı queue'ya ekler; böylece yazma ve job birlikte commit olur. pg-boss transactional olduğu için ayrı bir outbox tablosu yoktur. Teslimat at-least-once'tır; handler'lar `eventId`'ye göre idempotent'tir.
 - **Event payload'ları da contract'tır.** `packages/contracts/src/events.ts` içinde, `type` üzerinden discriminated union olarak durur.
-- **Tek abonelik haritası.** "Bu event'i kim dinliyor?" sorusunun cevabı tek yerdedir: `container.ts`.
+- **Tek subscription haritası.** "Bu event'i kim dinliyor?" sorusunun cevabı tek yerdedir: `container.ts`.
 
 ```ts
 // container.ts
@@ -307,13 +307,13 @@ export const errorHandler: ErrorHandler<AppEnv> = (err, c) => {
 };
 ```
 
-Web'de `toApiError(res)` gövdeyi `ProblemDetails.safeParse` ile ayrıştırır; böylece bir proxy'nin HTML 502 cevabı bile tipli bir hataya dönüşür. UI `code`'a göre çeviri yapar (`errors.<CODE>`) ve `detail`'i asla göstermez; request id hata referansı olarak gösterilir.
+Web'de `toApiError(res)` body'yi `ProblemDetails.safeParse` ile ayrıştırır; böylece bir proxy'nin HTML 502 cevabı bile tipli bir hataya dönüşür. UI `code`'a göre çeviri yapar (`errors.<CODE>`) ve `detail`'i asla göstermez; request id hata referansı olarak gösterilir.
 
 **Kaynak projede:** hatalar şu an `{ error: { code, message, requestId, details? } }` şeklindedir ve başarılı cevaplar sarmalanmaz (listeler `{ items, nextCursor }`). Yeni kod yukarıdaki formatı izler.
 
 ## Tenancy
 
-- Tenant, organizasyondur. `Actor.organizationId` doğrulanmış access token'dan ve oturumun DB'deki üyeliğinden gelir; asla URL'den veya gövdeden okunmaz.
+- Tenant, organizasyondur. `Actor.organizationId` doğrulanmış access token'dan ve session'ın DB'deki üyeliğinden gelir; asla URL'den veya body'den okunmaz.
 - Her tenant tablosunda `organization_id NOT NULL` vardır ve index'leri bu kolonla başlar (`organization_id, created_at desc, id desc` üzerinde `todos_org_created_idx`).
 - Her repository fonksiyonu `orgId`'yi `db`'den hemen sonra alır ve `where`'e koyar. Onsuz bir "id ile bul" yoktur.
 - Policy'ler her yetkiden önce `sameOrg` kontrolü yapar; `super_admin` bile organizasyona bağlı veride organizasyon sınırını aşamaz.
@@ -403,9 +403,9 @@ module.exports = { forbidden: [
 - [ ] `packages/contracts/src/<name>.ts`: istek ve cevap şemaları (yazma istekleri `z.strictObject`), `index.ts`'ten export edilir. Event payload'ları `events.ts`'e ve `DomainEvent` union'ına eklenir.
 - [ ] `modules/<name>/<name>.schema.ts`: `organization_id`, `uuidv7()` id ve `timestamptz` içeren tablolar; ardından `pnpm db:generate --name <name>`.
 - [ ] `<name>.repo.ts` -> `<name>.policy.ts` -> `use-cases/` -> `<name>.mapper.ts` -> `<name>.routes.ts` -> `create<Name>Module(deps)` ile `index.ts`.
-- [ ] `container.ts`'te bağlayın, `app.ts`'te `.route('/<name>', c.<name>.routes)` ile mount edin, job'ları worker listesine, event aboneliklerini `subscriptions`'a ekleyin.
+- [ ] `container.ts`'te bağlayın, `app.ts`'te `.route('/<name>', c.<name>.routes)` ile mount edin, job'ları worker listesine, event subscription'larını `subscriptions`'a ekleyin.
 - [ ] Seviyesini `MODULE_LEVELS`'a ekleyin.
-- [ ] Web: `features/<name>/{api,components,index.ts}`, ince bir `routes/_authed/<name>.tsx`, metinler `shared/i18n/locales/{tr,en}.ts` içinde `<name>` anahtarı altında.
+- [ ] Web: `features/<name>/{api,components,index.ts}`, ince bir `routes/_authed/<name>.tsx`, metinler `shared/i18n/locales/{tr,en}.ts` içinde `<name>` key'i altında.
 - [ ] `__tests__/`: integration testi (use case + gerçek DB), HTTP contract testi, policy unit testi. Bkz. [Backend Testleri](../../testing/backend-testing.tr.md).
 - [ ] `pnpm typecheck && pnpm lint && pnpm test` geçer.
 
@@ -431,7 +431,7 @@ module.exports = { forbidden: [
 
 - **Her modül referans modülün dosya rollerini izler.** Bütün use case'leri diğer dosyaların yanında tek bir `<name>.use-cases.ts` dosyasına koymayın; iş mantığını (actor çözümleme, bootstrap akışları) `index.ts`'e yazmayın. `index.ts` sadece bağlar ve export eder; mantık `use-cases/`'e gider.
 - **Map'leme tek yerde yapılır.** Use case'lerin içinde DTO oluşturmayın. Use case'ler row döner; `<name>.mapper.ts` bunları DTO'ya çevirir ve route'lar onu çağırır.
-- **Yazma isteği şemaları `z.strictObject`'tir.** Create veya update gövdeleri için `z.object` kullanmayın; bilinmeyen alanlar sessizce atılmamalı, 422 dönmelidir.
+- **Yazma isteği şemaları `z.strictObject`'tir.** Create veya update body'leri için `z.object` kullanmayın; bilinmeyen alanlar sessizce atılmamalı, 422 dönmelidir.
 - **Route'lar ince kalır.** Route dosyalarına sayfa UI'ı (header, form, çıkış mantığı) yazmayın. Bunu bir feature component'ine veya `shared/` içinde bir layout'a koyun ve route'tan onu render edin.
 - **Test ortamı modül tablolarını bilmez.** `test/env.ts` içine `truncate todos` gibi sabit tablo adları yazmayın. Her modül kendi tablolarını temizler (örneğin testler için export edilen bir `reset`) ya da reset, schema glob'unun bulduğu her tabloyu truncate eder.
 - **Web sınırları server sınırları kadar sıkıdır.** Sadece alias kuralına güvenmeyin; yukarıdaki önerilen eklemedeki relative import kuralını ekleyin.

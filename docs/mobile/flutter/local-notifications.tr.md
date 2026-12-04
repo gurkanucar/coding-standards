@@ -420,7 +420,7 @@ Future<void> main() async {
 ### 7. Yerelleştirilmiş metinler
 
 Bildirim metinleri ARB dosyalarından gelir (her `app_<locale>.arb`, örn. `app_en.arb` ve `app_tr.arb`, aynı yapıda:
-bkz. [Yerelleştirme](localization.tr.md)). Örnek anahtarlar: `notifications`, `notificationChannelName`,
+bkz. [Yerelleştirme](localization.tr.md)). Örnek key'ler: `notifications`, `notificationChannelName`,
 `showNotification`, `scheduleNotification`, `cancelNotifications`, `notificationTitle`, `notificationBody`,
 `notificationScheduled`, `notificationPermissionDenied`, `schedulingNotSupported`, `lastTappedNotification`,
 `setAlarm`, `alarmChannelName`, `alarmTitle`, `alarmBody`, `alarmScheduled`, `alarmTimeInPast`, `alarmInexact`.

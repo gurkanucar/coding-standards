@@ -76,7 +76,7 @@ Sınıf bazındaki override önceliklidir.
 **1. Model eşitliği:** örneğin `lib/device_info/device_summary.dart` (yukarıya ve
 [Cihaz Bilgisi](device-info.tr.md) dokümanına bakın).
 
-**2. Stream olaylarındaki tekrarları eleme:** örneğin `lib/connectivity/connectivity_status.dart`:
+**2. Stream event'lerindeki tekrarları eleme:** örneğin `lib/connectivity/connectivity_status.dart`:
 ```dart
 class ConnectivityStatus extends Equatable {
   const ConnectivityStatus(this.results);
@@ -92,7 +92,7 @@ class ConnectivityStatus extends Equatable {
 `connectivity_plus` `List<ConnectivityResult>` yayar ve iOS/macOS aynı değeri tekrar edebilir
 (bkz. [Bağlantı Durumu (Connectivity)](connectivity.tr.md)). `ValueNotifier` sadece `newValue != oldValue` olduğunda
 bildirim yapar, bu yüzden:
-- ham `List` → her olay UI'ı yeniden build eder (listeler hiçbir zaman `==` değildir),
+- ham `List` → her event UI'ı yeniden build eder (listeler hiçbir zaman `==` değildir),
 - `ConnectivityStatus` → tekrarlar atlanır.
 
 **3. Form sonucu:** örneğin `lib/forms/sign_up_data.dart` içindeki `SignUpData`

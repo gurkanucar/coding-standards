@@ -4,7 +4,7 @@
 
 - [1. Cihazlar](#1-cihazlar)
 - [2. Çalıştırma](#2-çalıştırma)
-- [3. Ortamlar (dev / staging / prod)](#3-ortamlar-dev--staging--prod)
+- [3. Environment'lar (dev / staging / prod)](#3-environmentlar-dev--staging--prod)
 - [4. Build](#4-build)
 - [5. Versiyonlama](#5-versiyonlama)
 - [6. Release imzalama](#6-release-imzalama)
@@ -52,7 +52,7 @@ flutter run -d all            # every connected device
 
 ## 2. Çalıştırma
 
-Her zaman bir ortam dosyası verilir (bkz. [3](#3-ortamlar-dev--staging--prod)):
+Her zaman bir environment dosyası verilir (bkz. [3](#3-environmentlar-dev--staging--prod)):
 
 ```bash
 flutter run -d windows --dart-define-from-file=env/dev.json
@@ -72,7 +72,7 @@ Eksikleri `flutter doctor -v` gösterir.
 
 ### Windows
 
-- Pencereyi kapatmak oturumu bitirir → `Lost connection to device.` (normaldir).
+- Pencereyi kapatmak session'ı bitirir → `Lost connection to device.` (normaldir).
 - Windows ve Android build'leri **tek tek** alınır: paralel build'ler dosyaları kilitler.
 
 ### Web
@@ -119,10 +119,10 @@ durdurulup yeniden çalıştırılır (`dart run rps gen` kodu + yerelleştirmel
 
 ---
 
-## 3. Ortamlar (dev / staging / prod)
+## 3. Environment'lar (dev / staging / prod)
 
 Konfigürasyon **build zamanında** `--dart-define-from-file` ile verilir ve `const fromEnvironment` ile okunur.
-Tek kod tabanı; ortamlar arasında kod değişikliği yok.
+Tek kod tabanı; environment'lar arasında kod değişikliği yok.
 
 ### Dosyalar: `env/`
 
@@ -144,7 +144,7 @@ Tek kod tabanı; ortamlar arasında kod değişikliği yok.
 ```
 
 `.env` dosyaları da çalışır (`--dart-define-from-file=env/dev.env`, `KEY=value` satırları). Birden fazla dosya verilebilir;
-`--dart-define=KEY=value`, dosyadaki aynı anahtarı **ezer**.
+`--dart-define=KEY=value`, dosyadaki aynı key'i **ezer**.
 
 ### Değerleri oku: `lib/config/app_environment.dart`
 
@@ -172,7 +172,7 @@ Kurallar:
 - **Her zaman `const`.** `String.fromEnvironment` const bağlam dışında çalışmayabilir (web'de çalışmaz).
 - Düz bir `flutter run` da çalışsın diye **dev varsayılanları** verilir.
 - Tipler: `String`, `bool.fromEnvironment` (`"true"`/`"false"`), `int.fromEnvironment`.
-- `if (AppEnvironment.isProduction)` dalları diğer ortamlarda derleme zamanında kaldırılır.
+- `if (AppEnvironment.isProduction)` branch'leri diğer environment'larda derleme zamanında kaldırılır.
 
 ### Kullanım
 
@@ -186,13 +186,13 @@ if (AppEnvironment.sentryDsn.isNotEmpty) { /* init crash reporting */ }
 
 - Değerleri ve build modunu listeleyen bir **Environment** ekranı (örneğin `lib/config/environment_page.dart`).
 - `MaterialApp.router(builder: (context, child) => EnvironmentBanner(child: child!))` ile köşede **DEV**/**STAGING**
-  şeridi gösteren bir ortam banner'ı (örneğin `lib/config/environment_banner.dart`; prod'da gizli).
+  şeridi gösteren bir environment banner'ı (örneğin `lib/config/environment_banner.dart`; prod'da gizli).
 
-### ⚠️ Gizli bilgiler için değil
+### ⚠️ Secret'lar için değil
 
 `--dart-define` ile verilen her şey **binary'nin içine derlenir** ve APK/IPA/JS'ten çıkarılabilir.
-Uygun: API base URL'leri, feature flag'ler, public DSN'ler, analytics id'leri. Uygun değil: private API anahtarları,
-veritabanı şifreleri, imzalama anahtarları: bunlar backend'de tutulur.
+Uygun: API base URL'leri, feature flag'ler, public DSN'ler, analytics id'leri. Uygun değil: private API key'leri,
+veritabanı şifreleri, signing key'ler: bunlar backend'de tutulur.
 
 ### IDE
 
@@ -209,7 +209,7 @@ veritabanı şifreleri, imzalama anahtarları: bunlar backend'de tutulur.
 ```
 
 **Android Studio / IntelliJ**: *Run → Edit Configurations → main.dart → Additional run args*:
-`--dart-define-from-file=env/dev.json` (her ortam için konfigürasyon çoğaltılır).
+`--dart-define-from-file=env/dev.json` (her environment için konfigürasyon çoğaltılır).
 
 ### Testler
 
@@ -218,12 +218,12 @@ flutter test                   # dev defaults
 dart run rps test staging      # flutter test --dart-define-from-file=env/staging.json
 ```
 
-Bir ortam testi (örneğin `test/environment_test.dart`) `APP_FLAVOR` verildiğinde varsayılan değer testini atlar,
+Bir environment testi (örneğin `test/environment_test.dart`) `APP_FLAVOR` verildiğinde varsayılan değer testini atlar,
 staging testini ise sadece staging dosyasıyla çalıştırır.
 
 ### Flavor'lar ve dart-define
 
-`--flavor` (Android product flavor'ları / Xcode scheme'leri) sadece ortamların farklı application id, ikon veya
+`--flavor` (Android product flavor'ları / Xcode scheme'leri) sadece environment'ların farklı application id, ikon veya
 uygulama adlarıyla **yan yana** kurulması gerektiğinde lazımdır. Her platform için native Gradle/Xcode kurulumu ister.
 "Aynı uygulama, farklı backend" için `--dart-define-from-file` yeterlidir ve her platformda çalışır.
 
@@ -511,7 +511,7 @@ dart run rps build web prod --wasm
 dart run rps test staging test/environment_test.dart
 ```
 
-CI/işletim sistemi ortam değişkenlerinden gelen secret'lar: `--dart-define`, env dosyasındaki değeri ezer:
+CI/işletim sistemi environment variable'larından gelen secret'lar: `--dart-define`, env dosyasındaki değeri ezer:
 
 ```bash
 dart run rps build appbundle prod --dart-define=SENTRY_DSN=<value-from-ci-secret>
@@ -635,7 +635,7 @@ jobs:
 | `env/*.json` değişti ama uygulama eski değerleri gösteriyor | Değerler derleme zamanında gömülür: durdurup yeniden çalıştır/build al (hot reload/restart bunları uygulamaz) |
 | `Did not find the file passed to "--dart-define-from-file". Path: env/prod.json` | `dart run rps env init-prod`, sonra gerçek değerler `env/prod.json` içine yazılır (gitignore'dadır) ya da CI'da oluşturulur |
 | Üretilen dosya eksik (`*.g.dart`, `app_localizations.dart`) | `dart run rps gen` |
-| Play Console: "signed in debug mode" | Release imzalama yapılandırılır ([6](#6-release-imzalama)) |
+| Play Console: "signed in debug mode" | Release imzalama konfigüre edilir ([6](#6-release-imzalama)) |
 | Play Console: "version code already used" | `--build-number` / pubspec'teki `+N` artırılır |
 | `--obfuscate` hatası | `--split-debug-info=<dir>` eklenir |
 | Windows: `Cannot open include file: 'atlbase.h'` | C++ ATL kurulur ([Yerel Bildirimler](local-notifications.tr.md#windows-c-atl-kurulumu-build-için-zorunlu)) |

@@ -42,7 +42,7 @@ abstract final class Ids {
   static String orderCode({int length = 8}) => nano.customAlphabet(orderCodeAlphabet, length);
 }
 ```
-JS sürümünden farklı olarak `customAlphabet(alphabet, size)` id'yi doğrudan döner (bir üretici fonksiyon değil).
+JS sürümünden farklı olarak `customAlphabet(alphabet, size)` id'yi doğrudan döner (bir generator fonksiyon değil).
 
 ### 4. Ne kadar kısa güvenli?
 Çakışma olasılığı alfabe boyutuna ve uzunluğa bağlıdır. 32 karakterlik sipariş kodu alfabesiyle:
@@ -54,7 +54,7 @@ JS sürümünden farklı olarak `customAlphabet(alphabet, size)` id'yi doğrudan
 | 10 | 1,1 × 10¹⁵ | ~4,7 milyon id |
 
 Kendi değerleriniz için [zelark.github.io/nano-id-cc](https://zelark.github.io/nano-id-cc/) kullanılır. Kısa id'ler
-eninde sonunda **mutlaka** çakışır: veritabanında unique index tutulur ve çakışmada yeniden denenir.
+eninde sonunda **mutlaka** çakışır: veritabanında unique index tutulur ve çakışmada retry edilir.
 
 ### 5. nanoid mi, UUID mi?
 | | UUID v7 ([uuid ile ID Üretme](uuid.tr.md)) | Nano ID |

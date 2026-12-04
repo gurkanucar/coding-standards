@@ -1,4 +1,4 @@
-# Hive CE ile Key-Value Depolama
+# Hive CE ile Key-Value Storage
 
 [🇬🇧 English](hive.md) | 🇹🇷 Türkçe
 
@@ -17,8 +17,8 @@ Uygulamalar hızlı, yerel NoSQL box'lar için [`hive_ce`](https://pub.dev/packa
 çoğu geçerlidir. Sadece `package:hive_ce/hive_ce.dart` / `package:hive_ce_flutter/hive_ce_flutter.dart` import edilir.
 
 **Hive, [Drift](drift.tr.md) ve [secure storage](secure-storage.tr.md) karşılaştırması:**
-Hive = ayarlar, cache'ler, anahtarla erişilen küçük nesne listeleri. Drift = ilişkisel veri, sorgular, join'ler,
-migration'lar. Secure storage = gizli bilgiler.
+Hive = ayarlar, cache'ler, key ile erişilen küçük nesne listeleri. Drift = ilişkisel veri, sorgular, join'ler,
+migration'lar. Secure storage = secret'lar.
 
 ## Adımlar
 
@@ -148,7 +148,7 @@ final box = await Hive.openBox<String>(
   encryptionCipher: HiveAesCipher(base64Url.decode(encoded)),   // AES-256
 );
 ```
-Sadece değerler şifrelenir, anahtarlar şifrelenmez. Şifreleme anahtarı secure storage'da tutulur, asla kodda tutulmaz.
+Sadece değerler şifrelenir, key'ler şifrelenmez. Şifreleme key'i secure storage'da tutulur, asla kodda tutulmaz.
 
 ## Diğer özellikler
 - `Hive.openLazyBox<T>`: büyük box'lar için değerler ihtiyaç anında yüklenir (`await lazyBox.get(key)`).
@@ -182,6 +182,6 @@ test('stores a Note with the generated adapter', () async {
 ## Notlar
 - Adapter'lar her isolate'te **bir kez** register edilir; aynı type id'yi iki kez register etmek hata fırlatır.
 - Box adları büyük/küçük harf duyarsızdır ve sabit olarak tanımlanmalıdır.
-- Gizli bilgiler şifresiz saklanmaz; ilişkisel veri için Hive kullanılmaz.
+- Secret'lar şifresiz saklanmaz; ilişkisel veri için Hive kullanılmaz.
 - Bir uygulama hem Hive hem [Drift](drift.tr.md) kullanıyorsa tek bir `build_runner` çalıştırması hem
   `hive_ce_generator` hem `drift_dev` için kod üretir.

@@ -1,21 +1,21 @@
-# Kalıcılık ve Sorgu Performansı
+# Persistence ve Sorgu Performansı
 
 [🇬🇧 English](persistence-and-queries.md) | 🇹🇷 Türkçe
 
-Bu doküman şemanın nasıl yönetildiğini, ilişkilerin nasıl map'lendiğini ve production'da en çok acıtan sorgu hatalarını anlatır: N+1, fetch join ile sayfalama, pahalı count'lar, uygulama belleğinde aggregate ve satır satır yazma. Örnekler PostgreSQL üzerinde Spring Data JPA ve Hibernate ile yazılmıştır (varsayılan veritabanı; bkz. [Veritabanı seçimi](../architecture/technology-selection/database.tr.md)), ama temel kurallar her ORM ve query builder için geçerlidir. SQL injection ve sıralama kolonu allowlist'i [Injection ve Girdi İşleme](../security/injection-and-input.tr.md) dokümanındadır, burada tekrarlanmaz.
+Bu doküman şemanın nasıl yönetildiğini, ilişkilerin nasıl map'lendiğini ve production'da en çok acıtan sorgu hatalarını anlatır: N+1, fetch join ile pagination, pahalı count'lar, uygulama belleğinde aggregate ve satır satır yazma. Örnekler PostgreSQL üzerinde Spring Data JPA ve Hibernate ile yazılmıştır (varsayılan veritabanı; bkz. [Veritabanı seçimi](../architecture/technology-selection/database.tr.md)), ama temel kurallar her ORM ve query builder için geçerlidir. SQL injection ve sıralama kolonu allowlist'i [Injection ve Girdi İşleme](../security/injection-and-input.tr.md) dokümanındadır, burada tekrarlanmaz.
 
 ## Hızlı kontrol listesi
 
 - [ ] Şema sadece migration'larla (Flyway/Liquibase) değişir; her migration'dan sonra PK, FK, unique constraint ve index'ler doğrulanır.
 - [ ] Her ilişkinin owning side'ı bilinçli seçilmiştir; many-to-many bir ara tablo entity'sidir.
 - [ ] N+1 yok: bir senaryonun ihtiyaç duyduğu ilişkiler aynı sorguda yüklenir (`join fetch`, `@EntityGraph`).
-- [ ] Koleksiyon `join fetch`'i sayfalamayla birlikte kullanılmaz; yerine iki sorgu kullanılır.
+- [ ] Koleksiyon `join fetch`'i pagination ile birlikte kullanılmaz; yerine iki sorgu kullanılır.
 - [ ] Her sayfalı endpoint için `count(*)` maliyeti düşünülür.
 - [ ] Dinamik arama string ile kurulan sorguyla değil, Specification veya QueryDSL ile yapılır.
 - [ ] `COUNT`/`SUM`/`AVG` Java stream'inde değil, veritabanında çalışır.
 - [ ] Ağır sorgular ve raporlar native SQL olarak başlar ve projection döner; asla `SELECT *` veya tam entity dönmez.
-- [ ] Toplu değişiklikler `save()` döngüsüyle değil, bulk operation'larla yapılır.
-- [ ] Eşzamanlı güncellemeler `@Version` veya unique constraint ile korunur.
+- [ ] Bulk değişiklikler `save()` döngüsüyle değil, bulk operation'larla yapılır.
+- [ ] Concurrent güncellemeler `@Version` veya unique constraint ile korunur.
 - [ ] Kritik veride soft delete ve audit trail kullanılır.
 - [ ] Girdiler işlenmeden önce null/boş kontrolünden geçer; immutable listeler değiştirilmeden önce kopyalanır.
 - [ ] Connection pool varsayılana bırakılmaz, bilinçli boyutlandırılır.
@@ -48,7 +48,7 @@ Bu kontrolleri CI'da migration'lardan kurulan bir veritabanına karşı ya da he
 
 > **Sahadan:** Constraint'lerin kaybolduğu yer elle yazılan SQL'dir. Bir tablo veya index normal migration akışının dışında oluşturulduğunda ya da değiştirildiğinde, hemen ardından PK/FK/unique/index'i doğrulayın; eksik bir constraint görünür bir şey bozmaz, sadece hatalı verinin girmesine izin verir.
 
-Rolling veya blue/green deployment için geriye uyumlu migration'lar [Yapılandırma ve Deployment](configuration-and-deployment.tr.md) dokümanındadır.
+Rolling veya blue/green deployment için geriye uyumlu migration'lar [Konfigürasyon ve Deployment](configuration-and-deployment.tr.md) dokümanındadır.
 
 ## 2. İlişkiler ve owning side
 
@@ -125,11 +125,11 @@ Bu method'ları senaryoya göre isimlendirin (`findWithCustomerByStatus`); neyi 
 
 > **Sahadan:** N+1, production'da en çok acıtan problemlerden biridir. Code review'da ve beş satırlık test verisinde görünmez, veri büyüdükçe büyür.
 
-Geliştirme ortamında SQL log'undan veya sorgu sayısından, production'da yavaş sorgu log'larından yakalayın (bkz. [Gözlemlenebilirlik](observability.tr.md)).
+Geliştirme ortamında SQL log'undan veya sorgu sayısından, production'da yavaş sorgu log'larından yakalayın (bkz. [Observability](observability.tr.md)).
 
-## 4. Fetch join ile sayfalama: bellek tuzağı
+## 4. Fetch join ile pagination: bellek tuzağı
 
-Bir **koleksiyon** üzerinde `join fetch` (veya `@EntityGraph`) ile `Pageable` birlikte kullanıldığında sayfalama SQL'de yapılamaz, çünkü join satırları çoğaltır. Hibernate bu durumda eşleşen **bütün** satırları yükler ve sayfalamayı bellekte yapar; sadece bir uyarı loglar (`HHH90003004: firstResult/maxResults specified with collection fetch; applying in memory`). Test verisinde çalışır, production'da belleği bitirir.
+Bir **koleksiyon** üzerinde `join fetch` (veya `@EntityGraph`) ile `Pageable` birlikte kullanıldığında pagination SQL'de yapılamaz, çünkü join satırları çoğaltır. Hibernate bu durumda eşleşen **bütün** satırları yükler ve pagination'ı bellekte yapar; sadece bir uyarı loglar (`HHH90003004: firstResult/maxResults specified with collection fetch; applying in memory`). Test verisinde çalışır, production'da belleği bitirir.
 
 ```java
 // ❌ loads every matching order with all items, then cuts page 1 in memory
@@ -137,7 +137,7 @@ Bir **koleksiyon** üzerinde `join fetch` (veya `@EntityGraph`) ile `Pageable` b
 Page<Order> findPage(@Param("status") Status status, Pageable pageable);
 ```
 
-İki sorgu kullanın: önce ID'leri sayfalayın, sonra o ID'ler için entity'leri koleksiyonlarıyla birlikte çekin.
+İki sorgu kullanın: önce ID'ler üzerinde pagination yapın, sonra o ID'ler için entity'leri koleksiyonlarıyla birlikte çekin.
 
 ```java
 @Query("select o.id from Order o where o.status = :status")
@@ -147,14 +147,14 @@ Page<Long> findIdsByStatus(@Param("status") Status status, Pageable pageable);
 List<Order> findWithItemsByIdIn(@Param("ids") List<Long> ids);
 ```
 
-`in` sırayı korumadığı için ikinci sonuca sayfanın sırasını yeniden uygulayın. **To-one** ilişkileri (`@ManyToOne`) `join fetch` veya `@EntityGraph` ile çekmek sayfalamayla güvenlidir, çünkü satır çoğaltmaz. `hibernate.query.fail_on_pagination_over_collection_fetch=true` ayarını açın; böylece tuzak uyarı yerine exception olur.
+`in` sırayı korumadığı için ikinci sonuca sayfanın sırasını yeniden uygulayın. **To-one** ilişkileri (`@ManyToOne`) `join fetch` veya `@EntityGraph` ile çekmek pagination ile güvenlidir, çünkü satır çoğaltmaz. `hibernate.query.fail_on_pagination_over_collection_fetch=true` ayarını açın; böylece tuzak uyarı yerine exception olur.
 
 ## 5. count(*) maliyeti
 
 Her `Page<T>` sorgusu toplam için ikinci bir `count(*)` sorgusu çalıştırır. Filtreli büyük bir tabloda count, sayfanın kendisinden pahalı olabilir ve her sayfa isteğinde yeniden çalışır.
 
 - Ekranın toplama ihtiyacı yoksa `Slice<T>` dönün: sonraki sayfa var mı diye bir satır fazla okur, count çalıştırmaz.
-- Akışlar ve büyük tablolar için toplam hesaplamayan cursor sayfalama kullanın ([REST API Tasarım Rehberi](../api/rest/rest-api-design.tr.md), bölüm 7).
+- Akışlar ve büyük tablolar için toplam hesaplamayan cursor pagination kullanın ([REST API Tasarım Rehberi](../api/rest/rest-api-design.tr.md), bölüm 7).
 - Join içeren özel bir `@Query` sayfalanıyorsa, join'siz basit bir `countQuery` yazın.
 
 ```java
@@ -238,9 +238,9 @@ expired.forEach(o -> { o.setStatus(Status.EXPIRED); orderRepository.save(o); });
 int bulkUpdateStatus(@Param("from") Status from, @Param("to") Status to, @Param("before") Instant before);
 ```
 
-Bulk `update`/`delete` persistence context'i atlar: `@Version`'ı artırmaz, entity callback'lerini ve auditing'i çalıştırmaz, yüklenmiş entity'leri bayat bırakır (`clearAutomatically` bu yüzden var). Bu kolonlar önemliyse statement içinde kendiniz set edin. Toplu insert için batching'i açın (`spring.jpa.properties.hibernate.jdbc.batch_size=50`, `order_inserts=true`); `IDENTITY` ID üretimi insert batching'i kapatır, sequence kapatmaz. Çok büyük toplu işler parçalara bölünür ve her parça kendi transaction'ında işlenir.
+Bulk `update`/`delete` persistence context'i atlar: `@Version`'ı artırmaz, entity callback'lerini ve auditing'i çalıştırmaz, yüklenmiş entity'leri bayat bırakır (`clearAutomatically` bu yüzden var). Bu kolonlar önemliyse statement içinde kendiniz set edin. Bulk insert için batching'i açın (`spring.jpa.properties.hibernate.jdbc.batch_size=50`, `order_inserts=true`); `IDENTITY` ID üretimi insert batching'i kapatır, sequence kapatmaz. Çok büyük bulk işler parçalara bölünür ve her parça kendi transaction'ında işlenir.
 
-## 10. Eşzamanlılık: @Version veya unique constraint
+## 10. Concurrency: @Version veya unique constraint
 
 Aynı kaydı düzenleyen iki kullanıcı birbirinin değişikliğini sessizce ezmemelidir. İki araçtan birini kullanın:
 
@@ -332,9 +332,9 @@ spring:
 ## İlgili dokümanlar
 
 - [Kod Yapısı ve Katmanlar](code-structure.tr.md)
-- [REST API Tasarım Rehberi](../api/rest/rest-api-design.tr.md): sayfalama (bölüm 7), eşzamanlılık ve `If-Match` (bölüm 10)
+- [REST API Tasarım Rehberi](../api/rest/rest-api-design.tr.md): pagination (bölüm 7), concurrency ve `If-Match` (bölüm 10)
 - [Injection ve Girdi İşleme](../security/injection-and-input.tr.md): bind parametreleri, sıralama allowlist'leri
 - [Veritabanı seçimi](../architecture/technology-selection/database.tr.md)
-- [Yapılandırma ve Deployment](configuration-and-deployment.tr.md): geriye uyumlu migration'lar
-- [Gözlemlenebilirlik](observability.tr.md): N+1 ve yavaş sorguları yakalamak
+- [Konfigürasyon ve Deployment](configuration-and-deployment.tr.md): geriye uyumlu migration'lar
+- [Observability](observability.tr.md): N+1 ve yavaş sorguları yakalamak
 - [Backend Testleri](../testing/backend-testing.tr.md): gerçek veritabanıyla Testcontainers

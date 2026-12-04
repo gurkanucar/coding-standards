@@ -123,6 +123,6 @@ logo değişir veya büyürse tekrar kontrol edin ya da padding'li bir kopya olu
 - Tüm native değişiklikleri geri almak için: `dart run flutter_native_splash:remove`.
 - Splash ile uygulama arasında yanıp sönme olmaması için `color`, uygulamanın ilk ekranı / `ThemeData`
   arka planıyla aynı tutulur.
-- `android_12` ayrıca yapılandırılmalıdır; aksi halde Android 12+ launcher icon'unu
+- `android_12` ayrıca konfigüre edilmelidir; aksi halde Android 12+ launcher icon'unu
   varsayılan arka plan üzerinde gösterir.
 - `android/`, `ios/`, `web/` altında üretilen dosyalar commit'lenir.

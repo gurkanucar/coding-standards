@@ -14,13 +14,13 @@ Bu doküman, bir cache katmanının ve ayrı bir arama motorunun ne zaman eklene
 
 ## Varsayılan seçim ve nedeni
 
-Varsayılan, **ayrı bir cache ve ayrı bir arama motoru olmamasıdır**. Eklenen her depo, veritabanıyla çelişebilecek ikinci bir doğruluk kaynağıdır. İzlenmesi, güvenliğinin sağlanması, güncellenmesi ve yedeklenmesi gereken bir parça daha ve yeni bir hata türü (bayat veri, cache stampede, index sapması) demektir.
+Varsayılan, **ayrı bir cache ve ayrı bir arama motoru olmamasıdır**. Eklenen her store, veritabanıyla çelişebilecek ikinci bir doğruluk kaynağıdır. İzlenmesi, güvenliğinin sağlanması, güncellenmesi ve yedeklenmesi gereken bir parça daha ve yeni bir hata türü (bayat veri, cache stampede, index sapması) demektir.
 
 PostgreSQL, genellikle bu eklemeleri tetikleyen ihtiyaçların büyük kısmını zaten karşılar:
 
 - **Index'ler** (B-tree, partial, composite, `jsonb` ve dizilerde GIN) "yavaş sorgu" problemlerinin çoğunu çözer. Cache'e uzanmadan önce `EXPLAIN ANALYZE` kontrol edilir.
 - **Full-text search** (`tsvector`, `tsquery`, GIN index, sıralama) çoğu üründe başlık, açıklama ve doküman aramasını karşılar. `pg_trgm` eklentisi bulanık eşleşme ve hızlı `ILIKE '%...%'` ekler.
-- **Materialized view'lar** pahalı toplamları (dashboard, rapor) önceden hesaplar ve zamanlanmış bir işle yenilenir. `REFRESH MATERIALIZED VIEW CONCURRENTLY` (view üzerinde unique index gerektirir) yenileme sırasında okumayı açık tutar.
+- **Materialized view'lar** pahalı toplamları (dashboard, rapor) önceden hesaplar ve bir scheduled job ile yenilenir. `REFRESH MATERIALIZED VIEW CONCURRENTLY` (view üzerinde unique index gerektirir) yenileme sırasında okumayı açık tutar.
 - **HTTP cache** (`ETag`, `Cache-Control`) sunucu tarafı bir cache'ten önce işi kenarda keser; bkz. [../../api/rest/rest-api-design.tr.md](../../api/rest/rest-api-design.tr.md).
 
 Yeni bir bileşen ancak bir ölçüm (gecikme yüzdeliği, veritabanı CPU'su, sorgu oranı) bunların yetmediğini gösterdiğinde eklenir.
@@ -36,7 +36,7 @@ Yeni bir bileşen ancak bir ölçüm (gecikme yüzdeliği, veritabanı CPU'su, s
 
 ### Redis
 
-- **Ne zaman seçilir:** index'e rağmen veritabanının hedef sürede karşılayamadığı, ölçülmüş bir sıcak okuma yolu; birden çok uygulama instance'ı arasında paylaşılan durum (rate limit sayaçları, kısa ömürlü kilitler, sunucu tarafı oturum verisi); birçok isteğin tekrar kullandığı pahalı hesaplanmış sonuçlar.
+- **Ne zaman seçilir:** index'e rağmen veritabanının hedef sürede karşılayamadığı, ölçülmüş bir sıcak okuma yolu; birden çok uygulama instance'ı arasında paylaşılan durum (rate limit sayaçları, kısa ömürlü lock'lar, sunucu tarafı session verisi); birçok isteğin tekrar kullandığı pahalı hesaplanmış sonuçlar.
 - **Sinyaller:** veritabanı yükünü aynı sorgu domine ediyor; sorgu iyileştirmesinden sonra da kritik bir endpoint'in p95/p99 gecikmesi hedefin üstünde; rate limit birden çok instance'ta çalışmak zorunda.
 - **Trade-off'lar:** cache invalidation sizin probleminiz olur; cache'lenen veri için bayat okuma kabul edilebilir olmalıdır; boş veya çökmüş bir cache tüm yükü veritabanına geri itebilir (cache stampede). Sistem Redis olmadan da, daha yavaş da olsa, çalışacak şekilde tasarlanır.
 - **Çalıştırma maliyeti:** çalıştırılacak, izlenecek ve korunacak bir container daha (asla internete açılmaz, parola/ACL kullanılır). Bellek boyutu ve eviction policy (saf cache için örneğin `allkeys-lru`) bilinçli belirlenir.
@@ -53,7 +53,7 @@ Yeni bir bileşen ancak bir ölçüm (gecikme yüzdeliği, veritabanı CPU'su, s
 Bunlar örnek senaryolardır, gerçek projeler değildir.
 
 - **Senaryo:** dahili stok takip aracı. **Ölçek:** Küçük. **Kısıtlar:** birkaç kullanıcı, tek VPS. **Seçim:** doğru index'lerle PostgreSQL (veya [database.tr.md](database.tr.md)'ye göre SQLite). **Neden:** cache'in hafifleteceği bir yük yok.
-- **Senaryo:** aylık gelir raporları yavaş olan bir SaaS dashboard'u. **Ölçek:** Orta. **Kısıtlar:** raporlar milyonlarca satırı topluyor; birkaç dakikalık bayatlık sorun değil. **Seçim:** zamanlanmış bir işle yenilenen materialized view. **Neden:** problemi yeni bir bileşen eklemeden PostgreSQL içinde çözer.
+- **Senaryo:** aylık gelir raporları yavaş olan bir SaaS dashboard'u. **Ölçek:** Orta. **Kısıtlar:** raporlar milyonlarca satırı topluyor; birkaç dakikalık bayatlık sorun değil. **Seçim:** bir scheduled job ile yenilenen materialized view. **Neden:** problemi yeni bir bileşen eklemeden PostgreSQL içinde çözer.
 - **Senaryo:** birden çok instance'ta çalışan, rate limit'li public API. **Ölçek:** Orta. **Kısıtlar:** sayaçlar instance'lar arasında paylaşılmalı. **Seçim:** Redis. **Neden:** paylaşılan, hızlı ve süresi dolan sayaçlar tam olarak Redis'in işidir.
 - **Senaryo:** büyük ürün kataloğu olan bir pazaryeri. **Ölçek:** Büyük. **Kısıtlar:** facet'ler, yazım hatası toleransı, eş anlamlılar, birkaç dil. **Seçim:** outbox event'leriyle beslenen OpenSearch; doğruluk kaynağı PostgreSQL olarak kalır. **Neden:** alaka ve facet ihtiyaçları PostgreSQL full-text search'ü aşar.
 
@@ -63,7 +63,7 @@ Bunlar örnek senaryolardır, gerçek projeler değildir.
 
 - Belirli bir endpoint, `EXPLAIN ANALYZE`, index ve sorgu yeniden yazımından sonra da gecikme hedefini tutturamıyor.
 - Veritabanı CPU'su veya bağlantı kullanımı sürekli yüksek ve bunun çoğu tekrarlanan aynı okumalardan geliyor.
-- Birden çok uygulama instance'ı paylaşılan geçici duruma ihtiyaç duyuyor (rate limit, kilit, tekilleştirme anahtarı).
+- Birden çok uygulama instance'ı paylaşılan geçici duruma ihtiyaç duyuyor (rate limit, lock, deduplication key'i).
 
 Geçiş yolu: önce tek bir sıcak yol cache'lenir (cache-aside: Redis'ten oku, yoksa veritabanından oku ve TTL ile yaz). Hit oranı ve etkisi ölçülür. Ancak fayda varsa genişletilir.
 
@@ -73,7 +73,7 @@ Geçiş yolu: önce tek bir sıcak yol cache'lenir (cache-aside: Redis'ten oku, 
 - Büyük sonuç kümelerinde facet'li arama veya aggregation SQL'de çok yavaş.
 - Arama yükü transactional sorguları gözle görülür şekilde etkiliyor.
 
-Geçiş yolu: doğruluk kaynağı PostgreSQL olarak kalır. Değişiklik event'leri outbox üzerinden yayımlanır ([../../api/rest/rest-api-design.tr.md](../../api/rest/rest-api-design.tr.md), bölüm 11) ve index bunlardan kurulur. İki arama yolu paralel çalıştırılır, sonuçlar karşılaştırılır, sonra geçilir. Tüm index'i veritabanından yeniden kuran bir script hazır tutulur.
+Geçiş yolu: doğruluk kaynağı PostgreSQL olarak kalır. Değişiklik event'leri outbox üzerinden publish edilir ([../../api/rest/rest-api-design.tr.md](../../api/rest/rest-api-design.tr.md), bölüm 11) ve index bunlardan kurulur. İki arama yolu paralel çalıştırılır, sonuçlar karşılaştırılır, sonra geçilir. Tüm index'i veritabanından yeniden kuran bir script hazır tutulur.
 
 ## Anti-pattern'ler
 

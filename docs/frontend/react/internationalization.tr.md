@@ -56,11 +56,11 @@ export function useMessages(): Messages {
 }
 ```
 
-Referans locale İngilizcedir. `Messages` tipi `en.json`'dan türetilir ve diğer her locale `satisfies` ile buna karşı kontrol edilir. `tr.json`'da eksik veya yanlış yazılmış bir anahtar, tarayıcıya ulaşmadan tip kontrolünde (`pnpm check`) hata verir. Dıştaki `satisfies Record<Language, Messages>` ifadesi, `Language` union'ındaki her değerin bir sözlüğü olmasını garanti eder.
+Referans locale İngilizcedir. `Messages` tipi `en.json`'dan türetilir ve diğer her locale `satisfies` ile buna karşı kontrol edilir. `tr.json`'da eksik veya yanlış yazılmış bir key, tarayıcıya ulaşmadan tip kontrolünde (`pnpm check`) hata verir. Dıştaki `satisfies Record<Language, Messages>` ifadesi, `Language` union'ındaki her değerin bir sözlüğü olmasını garanti eder.
 
 ## Component'lerde mesaj kullanımı
 
-Hook her component'te bir kez çağrılır ve iç içe anahtarlar doğrudan okunur:
+Hook her component'te bir kez çağrılır ve iç içe key'ler doğrudan okunur:
 
 ```tsx
 const messages = useMessages()
@@ -68,13 +68,13 @@ const messages = useMessages()
 <Typography.Title>{messages.dashboard.title}</Typography.Title>
 ```
 
-Sözlük düz bir nesne olduğu için anahtarlar otomatik tamamlanır ve tip kontrolünden geçer. Anahtarlar component'e göre değil feature'a göre (`navigation`, `dashboard`, `settings`) gruplanır; böylece metinler UI refactor'larından etkilenmez. Kullanıcıya görünen metinler component içine sabit yazılmaz.
+Sözlük düz bir nesne olduğu için key'ler otomatik tamamlanır ve tip kontrolünden geçer. Key'ler component'e göre değil feature'a göre (`navigation`, `dashboard`, `settings`) gruplanır; böylece metinler UI refactor'larından etkilenmez. Kullanıcıya görünen metinler component içine sabit yazılmaz.
 
 ## Dil değiştirme
 
-Bir dil seçici (örneğin `LanguageSelect`) seçilen dili tercih store'una yazar. `useMessages` bu store'a abone olduğu için her component yeni sözlükle anında yeniden render olur ve seçim tarayıcı oturumları arasında korunur. Bkz. [Zustand ile Client State](client-state-zustand.tr.md).
+Bir dil seçici (örneğin `LanguageSelect`) seçilen dili tercih store'una yazar. `useMessages` bu store'a subscribe olduğu için her component yeni sözlükle anında yeniden render olur ve seçim tarayıcı session'ları arasında korunur. Bkz. [Zustand ile Client State](client-state-zustand.tr.md).
 
-Dil seçeneklerinde bayrak gösterilecekse `country-flag-icons` gibi yerel olarak bundle'a eklenen SVG bayraklar kullanılır. Paketin runtime bağımlılığı yoktur, TypeScript tanımlarını içerir ve doğrudan import'a izin verir; böylece sadece kullanılan bayraklar (burada `GB` ve `TR`) uygulama bundle'ına girer:
+Dil seçeneklerinde bayrak gösterilecekse `country-flag-icons` gibi yerel olarak bundle'a eklenen SVG bayraklar kullanılır. Paketin runtime dependency'si yoktur, TypeScript tanımlarını içerir ve doğrudan import'a izin verir; böylece sadece kullanılan bayraklar (burada `GB` ve `TR`) uygulama bundle'ına girer:
 
 ```tsx
 import GB from 'country-flag-icons/react/3x2/GB'
@@ -83,13 +83,13 @@ import TR from 'country-flag-icons/react/3x2/TR'
 
 Bayraklar sadece görseldir; erişilebilir seçenek etiketi çevrilmiş dil adı olarak kalır. Bayrak dosyaları runtime'da bir CDN'den yüklenmez.
 
-## Yeni anahtar ekleme
+## Yeni key ekleme
 
-1. Anahtarı `src/assets/locales/en.json`'a ekle.
-2. Aynı anahtarı diğer tüm locale dosyalarına ekle.
+1. Key'i `src/assets/locales/en.json`'a ekle.
+2. Aynı key'i diğer tüm locale dosyalarına ekle.
 3. `messages.<group>.<key>` üzerinden kullan.
 
-Bir locale'de anahtar eksikse TypeScript hatayı `messages.ts` içindeki `satisfies` kontrolünde bildirir.
+Bir locale'de key eksikse TypeScript hatayı `messages.ts` içindeki `satisfies` kontrolünde bildirir.
 
 ## Yeni dil ekleme
 
@@ -102,7 +102,7 @@ Bir locale'de anahtar eksikse TypeScript hatayı `messages.ts` içindeki `satisf
 
 `src/i18n/messages.test.ts` JSON dosyalarını ve hook'u korur:
 
-- Her locale, `en.json` ile birebir aynı anahtar yapısına sahiptir.
+- Her locale, `en.json` ile birebir aynı key yapısına sahiptir.
 - Hiçbir çeviri boş string değildir.
 - `useMessages` aktif dilin sözlüğünü döndürür ve dil değiştiğinde güncellenir.
 

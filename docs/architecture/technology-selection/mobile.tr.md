@@ -15,7 +15,7 @@ Bu doküman, bir uygulamanın telefona nasıl ulaştırılacağını kapsar. Bel
 ## Varsayılan seçim ve nedeni
 
 - **Yayımlanmayan, az kullanıcılı durum için PWA.** Bir veya iki kişilik bir iç araç; geliştirici hesaplarını, store incelemelerini, imzalamayı ve release pipeline'larını haklı çıkarmaz. Web app manifest'i ve service worker'ı olan responsive bir React + Vite uygulaması (bkz. [Frontend](frontend.tr.md)) ana ekrana eklenebilir, tam ekran açılır ve her deploy'da güncellenir.
-- **Geri kalan her şey için Flutter.** Tek bir Dart kod tabanından tutarlı arayüzlü, performanslı iOS ve Android uygulamaları çıkar; kamera, Bluetooth, bildirim, biyometri ve güvenli depolama için olgun bir paket ekosistemi vardır. Ekibin bu konuda deneyimi ve standartları vardır: bkz. [Flutter standartları](../../mobile/flutter/README.tr.md).
+- **Geri kalan her şey için Flutter.** Tek bir Dart kod tabanından tutarlı arayüzlü, performanslı iOS ve Android uygulamaları çıkar; kamera, Bluetooth, bildirim, biyometri ve secure storage için olgun bir paket ekosistemi vardır. Ekibin bu konuda deneyimi ve standartları vardır: bkz. [Flutter standartları](../../mobile/flutter/README.tr.md).
 - **Varsayılan olarak React Native değil.** Yetenekli bir framework'tür, ama React Native ve Expo merkezli iş akışıyla deneyimim sınırlıdır. Ekibin iyi bildiği bir stack'i seçmek, teslim riskini herhangi bir framework özelliğinden daha çok düşürür.
 
 ## Seçenekler
@@ -24,15 +24,15 @@ Bu doküman, bir uygulamanın telefona nasıl ulaştırılacağını kapsar. Bel
 
 - **Ne zaman:** uygulama store'larda yayımlanmayacaksa, kullanıcılar az ve belliyse ve özellikler tarayıcıya sığıyorsa.
 - **Sinyaller:** kişisel bir araç, birkaç personel için iç form veya kontrol listesi, bir iki kişinin kullandığı saha uygulaması, telefonda da çalışması gereken bir admin paneli.
-- **Ödünleşimler:** cihaz API'leri native'e göre sınırlıdır; bazı özellikler (arka plan işleri, push bildirimleri, Bluetooth) iOS'ta Android'e göre daha dar desteklenir ya da daha geç gelir. Offline destek service worker ve yerel depolama ile bilinçli olarak kurulmalıdır. Store üzerinden keşfedilme yoktur.
+- **Ödünleşimler:** cihaz API'leri native'e göre sınırlıdır; bazı özellikler (background işler, push bildirimleri, Bluetooth) iOS'ta Android'e göre daha dar desteklenir ya da daha geç gelir. Offline destek service worker ve local storage ile bilinçli olarak kurulmalıdır. Store üzerinden keşfedilme yoktur.
 - **İşletme maliyeti:** web uygulamasıyla aynı: nginx veya CDN arkasında statik dosyalar. Kurulum ve service worker için HTTPS zorunludur.
 
 ### Flutter
 
 - **Ne zaman:** uygulama App Store'a veya Google Play'e gidiyorsa, müşterilere veya geniş bir kitleye hizmet ediyorsa ya da tarayıcının güvenilir sağlamadığı native özellikler gerekiyorsa.
-- **Sinyaller:** müşteriye dönük uygulama, push bildirimleri, arka plan görevleri, Bluetooth, NFC, biyometri, kamera ağırlıklı akışlar, offline-first veri, iş tarafının istediği store varlığı.
+- **Sinyaller:** müşteriye dönük uygulama, push bildirimleri, background task'lar, Bluetooth, NFC, biyometri, kamera ağırlıklı akışlar, offline-first veri, iş tarafının istediği store varlığı.
 - **Ödünleşimler:** web frontend'inin yanında ikinci bir kod tabanı (TypeScript yerine Dart); store incelemesi ve release döngüleri; uygulama güncellemesi kullanıcıya ancak o kurduğunda ulaşır, bu yüzden backend API'si eski sürümlerle uyumlu kalmalıdır (bkz. [REST API tasarımı](../../api/rest/rest-api-design.tr.md)).
-- **İşletme maliyeti:** Apple ve Google geliştirici hesapları, imzalama anahtarları ve sertifikalar, iki platform için build pipeline'ı (iOS build'i için macOS gerekir) ve store sayfalarının bakımı.
+- **İşletme maliyeti:** Apple ve Google geliştirici hesapları, signing key'ler ve sertifikalar, iki platform için build pipeline'ı (iOS build'i için macOS gerekir) ve store sayfalarının bakımı.
 
 ### React Native (varsayılan değil)
 
@@ -48,7 +48,7 @@ Bu doküman, bir uygulamanın telefona nasıl ulaştırılacağını kapsar. Bel
 Bunlar kararları açıklayan örnek senaryolardır, gerçek projeler değildir.
 
 - **Senaryo: iki personel için depo sayım aracı.** Küçük, yayımlanmayacak, telefonlar şirket Wi-Fi'ında. **Seçim:** PWA, aynı React + Vite uygulaması ana ekrana kurulur. **Neden:** store gerekmez, release yoktur, güncellemeler her deploy'la gelir.
-- **Senaryo: iki kişilik kişisel harcama takibi.** Küçük, iki kullanıcı. **Seçim:** yerel depolama ve API ile senkronizasyonlu PWA. **Neden:** iki kişi için store maliyet ve süreç ekler.
+- **Senaryo: iki kişilik kişisel harcama takibi.** Küçük, iki kullanıcı. **Seçim:** local storage ve API ile senkronizasyonlu PWA. **Neden:** iki kişi için store maliyet ve süreç ekler.
 - **Senaryo: müşteri sadakat uygulaması.** Orta, yayımlanacak, push bildirimleri ve QR okuma var. **Seçim:** Flutter. **Neden:** store varlığı, iki platformda güvenilir push ve kamera erişimi.
 - **Senaryo: Bluetooth cihazlarla konuşan saha servis uygulaması.** Orta-büyük, çok sayıda teknisyen offline kullanır. **Seçim:** yerel veritabanı ve Bluetooth paketleriyle Flutter. **Neden:** Bluetooth ve offline-first çalışma tarayıcıda, özellikle iOS'ta güvenilir değildir.
 
@@ -57,7 +57,7 @@ Bunlar kararları açıklayan örnek senaryolardır, gerçek projeler değildir.
 Aşağıdakilerden biri gerçekleştiğinde PWA'dan Flutter'a geçilir:
 
 - Uygulamanın App Store'da veya Google Play'de listelenmesi gerekiyorsa ya da küçük ve belli bir grubun dışındaki kullanıcılar kuracaksa.
-- Gerekli bir özellik hedef telefonlardaki tarayıcıda yoksa veya güvenilir değilse (iOS'ta push, arka plan senkronizasyonu, Bluetooth, NFC, dosya sistemi, biyometri).
+- Gerekli bir özellik hedef telefonlardaki tarayıcıda yoksa veya güvenilir değilse (iOS'ta push, background sync, Bluetooth, NFC, dosya sistemi, biyometri).
 - Offline çalışma bir kolaylık olmaktan çıkıp temel gereksinim haline gelirse.
 - Kullanıcı sayısı elle destek verilebilecek grubun ötesine geçerse.
 
@@ -66,7 +66,7 @@ Geçiş yolu: backend API'si değişmeden kalır ve Flutter'dan aynen kullanıl�
 ## Anti-pattern'ler
 
 - Bir veya iki iç kullanıcı için store uygulaması yayımlamak.
-- Flutter'a geçmek yerine PWA'yı güvenilir yapamadığı işlere zorlamak (Bluetooth, iOS'ta arka plan konum takibi).
+- Flutter'a geçmek yerine PWA'yı güvenilir yapamadığı işlere zorlamak (Bluetooth, iOS'ta background konum takibi).
 - Ekip veya müşteri standardı yokken yeni bir uygulamaya React Native ile başlamak.
 - Eski uygulama sürümlerini bozan bir API'ye karşı mobil uygulama yayımlamak.
 - Bir Flutter paketinin zaten karşıladığı özellikler için ayrı native iOS ve Android uygulamaları yazmak.

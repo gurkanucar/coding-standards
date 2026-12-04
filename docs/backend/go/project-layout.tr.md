@@ -40,7 +40,7 @@ Bir feature altındaki her klasör ayrı bir Go package'ıdır. Böylece katmanl
 | `module.go` | repository → service → handler bağlantısını kurar; başka feature'lardan ihtiyaç duyulan `Deps`'i tanımlar | kendi feature'ının tüm katmanları, `platform` |
 | `domain/model.go` | Tipler, enum'lar, sentinel hatalar (`ErrNotFound = apperr.NotFound(...)`) | `platform/apperr`, stdlib |
 | `domain/<rule>.go` | Saf kurallar: durum makinesi, fiyatlama, doğrulama; fake olmadan table test'lerle test edilir | yukarıdakiyle aynı; DB, HTTP veya pgx yok |
-| `service/` | Use case'ler: yükle, kontrol et, kaydet, yayınla, logla; transaction'ların sahibi | `domain`, `repository` (sadece interface), `contracts`, `platform` |
+| `service/` | Use case'ler: yükle, kontrol et, kaydet, publish et, logla; transaction'ların sahibi | `domain`, `repository` (sadece interface), `contracts`, `platform` |
 | `service/ports.go` | Bu feature'ın başka feature'lardan beklediği dar interface'ler (`ProductReader`) | sadece stdlib tipleri |
 | `repository/repository.go` | Domain tipleriyle yazılmış `Repository` interface'i | `domain`, `platform/listing` |
 | `repository/postgres.go` | Implementasyon; sqlc satırlarını domain tiplerine çevirir; `var _ Repository = (*Postgres)(nil)` | `repository/db`, `platform/database`, pgx |
@@ -56,7 +56,7 @@ Bir service büyüdüğünde şu sırayla bölünür: aynı package içinde dosy
 
 `POST /api/v1/orders` şu adımlardan geçer.
 
-1. **Entrypoint ve composition root.** `main` config'i yükleyip `app.Run`'ı çağırır; `build` her modülü bağımlılık sırasıyla oluşturur ve diğer feature'ların service'lerini interface olarak içeri verir.
+1. **Entrypoint ve composition root.** `main` config'i yükleyip `app.Run`'ı çağırır; `build` her modülü dependency sırasıyla oluşturur ve diğer feature'ların service'lerini interface olarak içeri verir.
 
 ```go
 func build(cfg config.Config, log *slog.Logger, pg *database.DB) (http.Handler, *outbox.Outbox) {
@@ -169,7 +169,7 @@ Bir feature başka bir feature'ı veya `internal/app`'i asla import etmez. Sın�
 | --- | --- | --- |
 | Hemen okuma | Tüketen taraf `service/ports.go` içinde dar bir interface tanımlar; `internal/app` sağlayıcının `*Service`'ini enjekte eder | orders → `ProductReader.ActivePrices` |
 | Hemen yazma, aynı sonuç | Sağlayıcının metodu `WithinTx` üzerinden çağıranın transaction'ına katılır | orders → `StockReserver.Reserve` |
-| Sonra tepki verme | Transaction içinde outbox üzerinden event yayınlanır; diğer feature subscribe olur | `OrderCancelled` → inventory stoğu serbest bırakır |
+| Sonra tepki verme | Transaction içinde outbox üzerinden event publish edilir; diğer feature subscribe olur | `OrderCancelled` → inventory stoğu serbest bırakır |
 
 ```go
 // orders/service/ports.go: owned by the consumer, primitives and maps only
@@ -266,7 +266,7 @@ Başarılı cevaplar `{ data, meta }` kullanır. Listeler zaten bu şekle sahip 
 
 ## Tenancy
 
-Referans proje tek kiracılıdır (single-tenant). Çok kiracılı bir serviste aynı yapı korunur ve şunlar eklenir (önerilir):
+Referans proje single-tenant'tır. Multi-tenant bir serviste aynı yapı korunur ve şunlar eklenir (önerilir):
 
 - `platform/httpx` içindeki auth middleware'i token'daki tenant id'yi `ctx`'e koyar (`tenant.From(ctx)`); bu değer asla URL'den veya body'den gelmez.
 - Her repository metodu tenant'ı `ctx`'ten okur ve her sorguya geçirir; her sqlc sorgusunda `WHERE tenant_id = $1` bulunur.
@@ -277,7 +277,7 @@ Referans proje tek kiracılıdır (single-tenant). Çok kiracılı bir serviste 
 SELECT * FROM orders WHERE tenant_id = $1 AND id = $2;
 ```
 
-Başka bir kiracıya ait kayıt 403 değil, her zaman 404 döner.
+Başka bir tenant'a ait kayıt 403 değil, her zaman 404 döner.
 
 ## Sınırları zorlamak
 

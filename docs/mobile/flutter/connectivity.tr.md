@@ -150,5 +150,5 @@ ValueListenableBuilder<ConnectivityStatus?>(
 
 ## Test
 - Model unit test ile test edilir (örneğin `test/equatable_test.dart` içinde): eşitlik ve `ValueNotifier` tekrar eleme.
-- Widget testlerinde platform channel yoktur. Gerçek plugin yerine `ConnectivityService`'e sahte bir
+- Widget testlerinde platform channel yoktur. Gerçek plugin yerine `ConnectivityService`'e fake bir
   `Connectivity` verilir.

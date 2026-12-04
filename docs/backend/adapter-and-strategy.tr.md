@@ -207,9 +207,9 @@ Map açılışta bir kez oluşturuluyor ve sonrasında değiştirilmiyor. Dolay�
 <details>
 <summary>Bu constructor'da yapacağım tek iyileştirme</summary>
 
-`HashMap.put` aynı anahtar geldiğinde sessizce önceki değerin üzerine yazar. Biri adaptörü kopyalayıp `getFirmName()` değerini değiştirmeyi unutursa adaptörlerden biri sessizce kaybolur ve bunu production'da fark edersiniz.
+`HashMap.put` aynı key geldiğinde sessizce önceki değerin üzerine yazar. Biri adaptörü kopyalayıp `getFirmName()` değerini değiştirmeyi unutursa adaptörlerden biri sessizce kaybolur ve bunu production'da fark edersiniz.
 
-Merge fonksiyonu verilmemiş `Collectors.toMap`, aynı anahtarla karşılaştığında exception fırlatır. Böylece sessiz bir hatayı, uygulamanın daha açılışta ayağa kalkmamasına dönüştürmüş olursunuz:
+Merge fonksiyonu verilmemiş `Collectors.toMap`, aynı key ile karşılaştığında exception fırlatır. Böylece sessiz bir hatayı, uygulamanın daha açılışta ayağa kalkmamasına dönüştürmüş olursunuz:
 
 ```java
 public MenuStrategyFactory(List<MenuAdapter> adapters) {
@@ -290,7 +290,7 @@ Factory onu enjekte edilen `List` üzerinden kendisi bulur. Ne `switch`, ne gün
 
 | Mimari gereksinim | Çözüm | Avantajı |
 |:---|:---|:---|
-| **İzole dağıtım / single-tenant** — müşteriye özel sunucu veya pod kurulumu var | `@ConditionalOnProperty` (açılışta seçim) | Context'i gereksiz yere doldurmaz; kullanılmayan sınıflar hiç bean olarak oluşturulmaz |
+| **İzole deployment / single-tenant** — müşteriye özel sunucu veya pod kurulumu var | `@ConditionalOnProperty` (açılışta seçim) | Context'i gereksiz yere doldurmaz; kullanılmayan sınıflar hiç bean olarak oluşturulmaz |
 | **SaaS / multi-tenant** — tek uygulama tüm müşterilere hizmet veriyor | Strategy factory (çalışma zamanında seçim) | Header, claim veya subdomain'e göre istek bazında strateji değiştirmeye izin verir |
 
 İki satırda da aynı adaptörleri kullanıyoruz. Bu bilinçli bir tercih. Single-tenant başlayıp daha sonra multi-tenant'a geçerseniz değişecek olan şey anotasyon ve factory olur; entegrasyon kodu değil.

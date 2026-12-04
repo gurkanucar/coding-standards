@@ -22,7 +22,7 @@ Bu sayede sayfayı yenilemek, URL'i başka bir sekmede açmak veya tarayıcını
 
 ## Sıralama ve filtreleme tablo state'i değil, istektir
 
-Ant Design `Table` gibi tablo component'leri satırları kendi başına sıralayıp filtreleyebilir; ancak sunucu taraflı sayfalamada bu yalnızca bellekteki mevcut sayfayı yeniden sıralar. Bu yüzden sayfalanan bir API'ye bağlı tablolar değişikliği kendisi uygulamaz, dışarı iletir:
+Ant Design `Table` gibi tablo component'leri satırları kendi başına sıralayıp filtreleyebilir; ancak sunucu taraflı pagination'da bu yalnızca bellekteki mevcut sayfayı yeniden sıralar. Bu yüzden pagination yapan bir API'ye bağlı tablolar değişikliği kendisi uygulamaz, dışarı iletir:
 
 ```ts
 const updateSort: TableProps<PostDto>['onChange'] = (_pagination, _tableFilters, sorter) => {
@@ -58,7 +58,7 @@ const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1
 const search = searchParams.get('q')?.trim() ?? ''
 ```
 
-Bir filtreyi güncellemek yeni bir `URLSearchParams` instance'ı oluşturur ve sayfalamayı sıfırlar:
+Bir filtreyi güncellemek yeni bir `URLSearchParams` instance'ı oluşturur ve pagination'ı sıfırlar:
 
 ```ts
 const nextParams = new URLSearchParams(searchParams)
@@ -77,7 +77,7 @@ URL'e yazma kuralları:
 
 API filtre nesnesi `limit`, `skip` ve tüm isteğe bağlı filtre ve sıralama değerlerini içerir. Liste query key'i (örneğin `PRODUCT_QUERY_KEYS.list(filters)`) nesnenin tamamını içerir. Böylece birbirinden bağımsız aramalar, kategoriler, sıralamalar ve sayfalar hiçbir zaman aynı cache kaydını paylaşmaz. Bkz. [TanStack Query ile Server State](server-state-tanstack-query.tr.md).
 
-URL'in kontrol ettiği değerler Zustand'a kopyalanmaz. URL kalıcılığı, paylaşımı ve navigasyon geçmişini zaten sağlar. Zustand; dil ve tema gibi route'u değiştirmemesi gereken uygulama tercihleri için uygun kalır. Bkz. [Zustand ile Client State](client-state-zustand.tr.md).
+URL'in kontrol ettiği değerler Zustand'a kopyalanmaz. URL; persistence'ı, paylaşımı ve navigasyon geçmişini zaten sağlar. Zustand; dil ve tema gibi route'u değiştirmemesi gereken uygulama tercihleri için uygun kalır. Bkz. [Zustand ile Client State](client-state-zustand.tr.md).
 
 ## URL state'i ne zaman kullanılmaz
 

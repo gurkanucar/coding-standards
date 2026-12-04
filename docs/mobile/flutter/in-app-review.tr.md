@@ -71,7 +71,7 @@ if (policy.shouldAsk(completedActions: count, firstLaunch: first, lastPrompt: la
 }
 ```
 
-`lastPrompt` yerel depolamada saklanır, örneğin [Hive ile Yerel Depolama](hive.tr.md). Policy unit test'lerle kapsanır, örneğin
+`lastPrompt` local storage'da saklanır, örneğin [Hive CE ile Key-Value Storage](hive.tr.md). Policy unit test'lerle kapsanır, örneğin
 `test/review_prompt_policy_test.dart`.
 
 İyi anlar: başarılı bir işlemin hemen ardından (sipariş teslim edildi, seviye bitti). Kötü anlar: uygulama

@@ -13,7 +13,7 @@ Bu doküman React + Vite SPA'larında ve Next.js sitelerinde en sık production'
 - [ ] Bir Content-Security-Policy set edilir; en az `script-src 'self'`, `object-src 'none'`, `base-uri 'self'`.
 - [ ] `<script>` tag'lerine gömülen veri (JSON-LD, başlangıç state'i) escape edilir; server component'ler sadece istemcinin ihtiyaç duyduğu alanları geçirir.
 - [ ] Production build'leri public source map sunmaz, secret içermez, token veya kişisel veri loglamaz.
-- [ ] URL'den gelen yönlendirme hedeflerinin (`?returnUrl=`) aynı origin'e ait olduğu kontrol edilir.
+- [ ] URL'den gelen redirect hedeflerinin (`?returnUrl=`) aynı origin'e ait olduğu kontrol edilir.
 - [ ] Üçüncü taraf script'ler az, gözden geçirilmiş ve CDN'den geliyorsa Subresource Integrity ile yüklenir.
 - [ ] `frame-ancestors 'none'` (veya sıkı bir izin listesi) clickjacking'i engeller.
 
@@ -50,7 +50,7 @@ Mümkünse hiç HTML render etmeyin: markdown saklayın ve raw HTML'e izin verme
 
 **Nasıl yakalanır:** `react/no-danger` (eslint-plugin-react) kuralını açın; her kullanım gerekçeli, açık bir disable gerektirsin. Review'da API'den veya URL'den veri alan her `href`, `src` ve `window.location` atamasını kontrol edin.
 
-## Yetkilendirmeyi sadece arayüzde yapmak
+## Authorization'ı sadece arayüzde yapmak
 
 **Hata:** "Sil" butonu admin olmayanlardan gizlenir ve admin route'u router'da korunur; ama arkadaki API endpoint'i sadece kullanıcının login olup olmadığına bakar.
 
@@ -81,7 +81,7 @@ app.delete('/orders/:id', authMiddleware, requireRole('ADMIN'), async (c) => {
 });
 ```
 
-Nesne ve fonksiyon seviyesinde yetkilendirme [API Zafiyetleri](api-vulnerabilities.tr.md) dokümanında anlatılır.
+Nesne ve fonksiyon seviyesinde authorization [API Zafiyetleri](api-vulnerabilities.tr.md) dokümanında anlatılır.
 
 **Nasıl yakalanır:** Rol ile korunan her ekran için, endpoint'i daha düşük yetkili bir token'la çağırıp 403 veya 404 bekleyen bir API testi yazın. Review'da sunucu tarafında karşılığı olmayan bir arayüz yetki kontrolü merge'ü engeller.
 
@@ -111,15 +111,15 @@ setCookie(c, 'refresh_token', refreshToken, {
 return c.json({ accessToken }); // client keeps this in memory only (non-persisted store)
 ```
 
-Ödünleşimler: bellek + `HttpOnly` cookie yaklaşımı sayfa açılışında sessiz bir refresh çağrısı gerektirir ve CSRF'i kapsama alır (sonraki bölüm). `localStorage` daha basittir ve CSRF riski yoktur, ama her XSS'i hesap ele geçirmeye dönüştürür. SSO ile (Logto, Keycloak, authentik) sağlayıcının SDK'sını authorization code + PKCE ile kullanın ya da token'ları sunucu tarafında tutan bir backend-for-frontend kurun. Detaylar: [Kimlik Doğrulama ve Oturumlar](authentication-and-sessions.tr.md) ve [Auth Seçimi](../architecture/technology-selection/auth.tr.md).
+Ödünleşimler: bellek + `HttpOnly` cookie yaklaşımı sayfa açılışında sessiz bir refresh çağrısı gerektirir ve CSRF'i kapsama alır (sonraki bölüm). `localStorage` daha basittir ve CSRF riski yoktur, ama her XSS'i hesap ele geçirmeye dönüştürür. SSO ile (Logto, Keycloak, authentik) sağlayıcının SDK'sını authorization code + PKCE ile kullanın ya da token'ları sunucu tarafında tutan bir backend-for-frontend kurun. Detaylar: [Authentication ve Session](authentication-and-sessions.tr.md) ve [Auth Seçimi](../architecture/technology-selection/auth.tr.md).
 
 **Nasıl yakalanır:** Token ile ilgili isimlerin yanında `localStorage.setItem` ve `persist(` arayın. Login'den sonra DevTools → Application sekmesini açıp JavaScript'e görünen bir refresh token olmadığını kontrol edin.
 
 ## Cookie kullanırken CSRF korumasının olmaması
 
-**Hata:** Uygulama cookie tabanlı auth'a geçer ama durum değiştiren endpoint'ler cookie'yi taşıyan her isteği kabul eder ya da oturumlar cookie tabanlıyken Spring Security'nin CSRF koruması `csrf.disable()` ile kapatılır.
+**Hata:** Uygulama cookie tabanlı auth'a geçer ama durum değiştiren endpoint'ler cookie'yi taşıyan her isteği kabul eder ya da session'lar cookie tabanlıyken Spring Security'nin CSRF koruması `csrf.disable()` ile kapatılır.
 
-**Neden tehlikeli:** Tarayıcı, isteği başka bir site tetiklese bile cookie'leri isteğe ekler. Kötü niyetli bir sayfa API'nize form gönderebilir ve istek kurbanın oturumuyla çalışır (e-posta değiştirme, transfer, silme). `SameSite=Lax` çoğu cross-site POST'u engeller; ama aynı sitenin başka bir subdomain'inden gelen istekleri ve yan etkisi olan GET endpoint'lerini engellemez.
+**Neden tehlikeli:** Tarayıcı, isteği başka bir site tetiklese bile cookie'leri isteğe ekler. Kötü niyetli bir sayfa API'nize form gönderebilir ve istek kurbanın session'ıyla çalışır (e-posta değiştirme, transfer, silme). `SameSite=Lax` çoğu cross-site POST'u engeller; ama aynı sitenin başka bir subdomain'inden gelen istekleri ve yan etkisi olan GET endpoint'lerini engellemez.
 
 ```ts
 // ❌ cookie auth, no origin check, GET with side effects
@@ -136,7 +136,7 @@ app.delete('/account', sessionAuth, deleteAccountHandler);
 app.post('/account/email', sessionAuth, changeEmailHandler);
 ```
 
-Hono'nun `csrf()` middleware'i, `Origin`'i izinli olmayan form tipi istekleri reddeder; başka origin'lerden gelen JSON istekleri zaten CORS preflight gerektirir, bu yüzden sıkı bir CORS izin listesi önemlidir ([Secret'lar ve Yapılandırma](secrets-and-configuration.tr.md) dokümanına bakın). Spring Security'de cookie oturumları için CSRF'i açık tutun ve JavaScript uygulamaları için olan rehberini izleyin (token cookie'de, geri header'da gönderilir). `Authorization` header'ındaki bearer token'lar otomatik gönderilmez, bu yüzden CSRF'e açık değildir.
+Hono'nun `csrf()` middleware'i, `Origin`'i izinli olmayan form tipi istekleri reddeder; başka origin'lerden gelen JSON istekleri zaten CORS preflight gerektirir, bu yüzden sıkı bir CORS izin listesi önemlidir ([Secret'lar ve Konfigürasyon](secrets-and-configuration.tr.md) dokümanına bakın). Spring Security'de cookie session'ları için CSRF'i açık tutun ve JavaScript uygulamaları için olan rehberini izleyin (token cookie'de, geri header'da gönderilir). `Authorization` header'ındaki bearer token'lar otomatik gönderilmez, bu yüzden CSRF'e açık değildir.
 
 **Nasıl yakalanır:** Backend'in set ettiği her cookie'de `SameSite`, `Secure`, `HttpOnly` olduğunu review'da kontrol edin. Yabancı bir `Origin` ile POST atıp 403 bekleyen bir test ekleyin. `csrf.disable()` ve veri yazan GET route'larını arayın.
 
@@ -187,7 +187,7 @@ Vite production build'i harici script dosyaları üretir; bu yüzden `script-src
 
 **Hata:** Production deploy'ları `.map` dosyalarını yayınlar, bundle `VITE_*` değişkenlerinden gelen secret'ları içerir ya da `console.log` token'ları ve API cevaplarını basar.
 
-**Neden tehlikeli:** Public source map'ler herkese orijinal kaynak kodunuzu, yorumları ve iç endpoint adlarını verir; bu da hata bulmayı çok kolaylaştırır. Bundle'a giren her şey public'tir ([Secret'lar ve Yapılandırma](secrets-and-configuration.tr.md) dokümanına bakın). Konsol çıktısı tarayıcı eklentilerine, paylaşılan ekranlara ve destek ekran görüntülerine açıktır.
+**Neden tehlikeli:** Public source map'ler herkese orijinal kaynak kodunuzu, yorumları ve iç endpoint adlarını verir; bu da hata bulmayı çok kolaylaştırır. Bundle'a giren her şey public'tir ([Secret'lar ve Konfigürasyon](secrets-and-configuration.tr.md) dokümanına bakın). Konsol çıktısı tarayıcı eklentilerine, paylaşılan ekranlara ve destek ekran görüntülerine açıktır.
 
 ```ts
 // ❌ vite.config.ts: source maps served publicly; tokens logged
@@ -207,7 +207,7 @@ if (import.meta.env.DEV) console.debug('login ok');
 
 **Hata:** Login'den sonra uygulama kullanıcıyı, nereyi gösterdiğini kontrol etmeden `?returnUrl=` (veya `next`, `redirect`) adresine gönderir.
 
-**Neden tehlikeli:** Saldırgan, `returnUrl`'i kendi sitesini gösteren, sizin gerçek login sayfanıza ait bir link gönderir. Kullanıcı sizin domain'inizi görür, login olur ve ardından şifreyi tekrar veya ödeme bilgilerini isteyen benzer bir sayfaya yönlendirilir. OAuth akışlarında open redirect, authorization code veya token sızdırmaya da yol açabilir.
+**Neden tehlikeli:** Saldırgan, `returnUrl`'i kendi sitesini gösteren, sizin gerçek login sayfanıza ait bir link gönderir. Kullanıcı sizin domain'inizi görür, login olur ve ardından şifreyi tekrar veya ödeme bilgilerini isteyen benzer bir sayfaya redirect edilir. OAuth akışlarında open redirect, authorization code veya token sızdırmaya da yol açabilir.
 
 ```ts
 // ❌ redirect to whatever the URL says
@@ -231,7 +231,7 @@ function safeReturnUrl(value: string | null): string {
 navigate(safeReturnUrl(searchParams.get('returnUrl')), { replace: true });
 ```
 
-`URL` ile parse edip origin'leri karşılaştırmak, basit `startsWith('/')` kontrollerinin kaçırdığı `//evil.example` ve `/\evil.example` gibi yanıltıcı girdileri de yakalar. Sunucu tarafı yönlendirmeler de aynı kontrolü gerektirir.
+`URL` ile parse edip origin'leri karşılaştırmak, basit `startsWith('/')` kontrollerinin kaçırdığı `//evil.example` ve `/\evil.example` gibi yanıltıcı girdileri de yakalar. Sunucu tarafı redirect'ler de aynı kontrolü gerektirir.
 
 **Nasıl yakalanır:** Yardımcı fonksiyonu absolute URL'ler, protocol-relative URL'ler ve `javascript:` değerleriyle unit test edin. Review'da search param'lardan değer alan `window.location` ve `navigate(` kullanımlarını arayın.
 
@@ -239,7 +239,7 @@ navigate(safeReturnUrl(searchParams.get('returnUrl')), { replace: true });
 
 **Hata:** Analitik, chat widget'ları ve kütüphaneler CDN'den düz `<script src>` ile yüklenir; tag manager üzerinden review'sız yeni tag'ler eklenir.
 
-**Neden tehlikeli:** Üçüncü taraf bir script, sizin kodunuzla aynı güce sahiptir: DOM'u, form girdilerini ve bellekteki token'ları okuyabilir. CDN veya sağlayıcı ele geçirilirse sitenizin her kullanıcısı saldırganın kodunu çalıştırır. Bu, tarayıcıdaki bir tedarik zinciri riskidir; [Bağımlılıklar ve Tedarik Zinciri](dependencies-and-supply-chain.tr.md) dokümanına bakın.
+**Neden tehlikeli:** Üçüncü taraf bir script, sizin kodunuzla aynı güce sahiptir: DOM'u, form girdilerini ve bellekteki token'ları okuyabilir. CDN veya sağlayıcı ele geçirilirse sitenizin her kullanıcısı saldırganın kodunu çalıştırır. Bu, tarayıcıdaki bir supply chain riskidir; [Dependency'ler ve Supply Chain](dependencies-and-supply-chain.tr.md) dokümanına bakın.
 
 ```html
 <!-- ❌ CDN script without integrity -->

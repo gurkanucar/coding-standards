@@ -29,7 +29,7 @@ src/features/posts/
 └── index.ts
 ```
 
-Sadece gerçek kod içeren dizinler oluşturulur. Örneğin sadece okuma yapan bir `products` feature'ında query vardır ama mutation yoktur; bu yüzden boş bir `useProductsMutations.ts` dosyası da yoktur.
+Sadece gerçek kod içeren klasörler oluşturulur. Örneğin sadece okuma yapan bir `products` feature'ında query vardır ama mutation yoktur; bu yüzden boş bir `useProductsMutations.ts` dosyası da yoktur.
 
 ## `pages`: route seviyesindeki ekranlar
 
@@ -42,7 +42,7 @@ pages/
 └── PostCreatePage.tsx
 ```
 
-Bir sayfa, feature hook'larını ve feature component'lerini bir araya getirir. Route parametrelerinin, sayfa seviyesindeki loading ve hata gösteriminin ve ekran düzeninin sahibidir. Sayfalar `src/router/LazyPages.tsx` üzerinden kaydedilir; böylece her route lazy loading ile yüklenir (bkz. [Route Lazy Loading](route-lazy-loading.tr.md)).
+Bir sayfa, feature hook'larını ve feature component'lerini bir araya getirir. Route parametrelerinin, sayfa seviyesindeki loading ve hata gösteriminin ve ekran layout'unun sahibidir. Sayfalar `src/router/LazyPages.tsx` üzerinden kaydedilir; böylece her route lazy loading ile yüklenir (bkz. [Route Lazy Loading](route-lazy-loading.tr.md)).
 
 Bir modal, sadece form içerdiği için `pages` altına konmaz. Route değiştirmeden mevcut ekranın üstünde açılıyorsa o bir component'tir.
 
@@ -147,13 +147,13 @@ Son ekler tutarlı kullanılır:
 
 - `Dto`, API'nin döndüğü veriyi tanımlar;
 - `Request`, bir API komutunun body'sini tanımlar;
-- `Params`, query string, filtre veya sayfalama girdisini tanımlar.
+- `Params`, query string, filtre veya pagination girdisini tanımlar.
 
 Tamamen iç uygulama detayı olan sabitler, kullanıldıkları yerin yakınında kalabilir. Örneğin bir API modülünün backend'den seçmesini istediği cevap alanlarının listesi o modülün içinde (`productsApi.ts`) kalır; çağıranların buna ihtiyacı yoktur.
 
 ## Barrel export'ları
 
-İçi dolu her feature dizininin bir `index.ts` dosyası vardır ve feature kökü paketin public yüzeyini açar:
+İçi dolu her feature klasörünün bir `index.ts` dosyası vardır ve feature kökü paketin public yüzeyini açar:
 
 ```ts
 // src/features/posts/index.ts
@@ -165,15 +165,15 @@ export * from './services'
 export * from './types'
 ```
 
-Feature içinde en yakın dizin barrel'ından import edilir, örneğin `@/features/posts/services`. Feature dışındaki kod `@/features/posts`'tan import edebilir. Feature'ın henüz sahip olmadığı yetenekler için boş dizin veya boş barrel oluşturulmaz. Path alias'ları [Proje Yapısı ve Path Alias'ları](project-structure-and-path-aliases.tr.md) dokümanında anlatılır.
+Feature içinde en yakın klasör barrel'ından import edilir, örneğin `@/features/posts/services`. Feature dışındaki kod `@/features/posts`'tan import edebilir. Feature'ın henüz sahip olmadığı yetenekler için boş klasör veya boş barrel oluşturulmaz. Path alias'ları [Proje Yapısı ve Path Alias'ları](project-structure-and-path-aliases.tr.md) dokümanında anlatılır.
 
-## `services` dizini olmalı mı?
+## `services` klasörü olmalı mı?
 
-Varsayılan olarak hayır. `services` dizini, feature React'ten ve HTTP taşımasından bağımsız gerçek bir iş veya use-case mantığı kazandığında işe yarar. Şunlardan en az biri ortaya çıktığında eklenir:
+Varsayılan olarak hayır. `services` klasörü, feature React'ten ve HTTP taşımasından bağımsız gerçek bir iş veya use-case mantığı kazandığında işe yarar. Şunlardan en az biri ortaya çıktığında eklenir:
 
 - aynı iş kuralına bir sayfa, bir modal ve bir arka plan işlemi ihtiyaç duyuyorsa;
 - tek bir kullanıcı aksiyonu birden çok API çağrısını koordine ediyorsa;
-- bir hesaplama veya durum geçişi odaklı unit test gerektiriyorsa;
+- bir hesaplama veya state geçişi odaklı unit test gerektiriyorsa;
 - alan doğrulaması zorunlu alanlardan veya girdi biçimlendirmeden daha karmaşıksa;
 - ham API verisinin birleştirilip bir iş sonucuna dönüştürülmesi gerekiyorsa.
 
@@ -212,7 +212,7 @@ export function createPost(input: CreatePostRequest): Promise<PostDto> {
 }
 ```
 
-`usePostsMutations`, `createPostRequest`'i doğrudan çağırmak yerine bu service'i çağırır. Service'in React'e veya bir UI kütüphanesine (örneğin Ant Design) bağımlılığı yoktur; bu yüzden iş kuralları tam bir oluşturma sayfası, başka bir modal, bir import akışı veya odaklı unit testler tarafından da kullanılabilir.
+`usePostsMutations`, `createPostRequest`'i doğrudan çağırmak yerine bu service'i çağırır. Service'in React'e veya bir UI kütüphanesine (örneğin Ant Design) dependency'si yoktur; bu yüzden iş kuralları tam bir oluşturma sayfası, başka bir modal, bir import akışı veya odaklı unit testler tarafından da kullanılabilir.
 
 Sınırlar şöyledir:
 
@@ -220,7 +220,7 @@ Sınırlar şöyledir:
 page/component → hook → service/use case → api
 ```
 
-Service framework'ten bağımsız kalmalıdır. Değerleri ve bağımlılıkları parametre olarak alır, bir değer veya promise döner; React hook'larını veya UI kütüphanesi component'lerini import etmez.
+Service framework'ten bağımsız kalmalıdır. Değerleri ve dependency'leri parametre olarak alır, bir değer veya promise döner; React hook'larını veya UI kütüphanesi component'lerini import etmez.
 
 Sadece bir API çağrısını yeniden adlandırmak için `services` oluşturulmaz:
 
@@ -229,7 +229,7 @@ Sadece bir API çağrısını yeniden adlandırmak için `services` oluşturulma
 export const fetchPostsService = () => getPosts()
 ```
 
-İş mantığı yoksa, feature API'sini query veya mutation hook'undan doğrudan çağırmak daha açıktır. Bu yüzden `products` gibi sadece okuma yapan bir feature'ın `services` dizini yoktur.
+İş mantığı yoksa, feature API'sini query veya mutation hook'undan doğrudan çağırmak daha açıktır. Bu yüzden `products` gibi sadece okuma yapan bir feature'ın `services` klasörü yoktur.
 
 ## Doğrulama nereye ait
 
@@ -240,9 +240,9 @@ Farklı doğrulama türleri farklı sınırlarda yapılır:
 | Anında form geri bildirimi     | Sayfa veya feature component'i       | Zorunlu başlık, minimum girdi uzunluğu       |
 | API cevap yapısı               | API sınırı veya feature şeması       | `products` alanının dizi olduğundan emin olmak |
 | Tekrar kullanılabilir iş kuralı | Feature service'i                   | Yayınlanan bir post'un onaylı bir yazarı olmalı |
-| Ortam yapılandırması           | `src/config/env.ts`                  | Zorunlu API origin'i                         |
+| Environment konfigürasyonu     | `src/config/env.ts`                  | Zorunlu API origin'i                         |
 
-Ortam doğrulaması [Ortam Yapılandırması](environment-configuration.tr.md) dokümanında anlatılır. İstemci tarafındaki iş doğrulaması kullanıcı deneyimini iyileştirir, ama backend'deki yetkilendirmenin veya doğrulamanın yerini tutmaz.
+Environment doğrulaması [Environment Konfigürasyonu](environment-configuration.tr.md) dokümanında anlatılır. İstemci tarafındaki iş doğrulaması kullanıcı deneyimini iyileştirir, ama backend'deki authorization'ın veya doğrulamanın yerini tutmaz.
 
 ## Bağımlılık yönü
 

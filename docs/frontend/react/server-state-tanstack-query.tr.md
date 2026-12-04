@@ -2,7 +2,7 @@
 
 [🇬🇧 English](server-state-tanstack-query.md) | 🇹🇷 Türkçe
 
-Projeler, uzak sunucu state'i için TanStack Query v5 kullanır ve her API alanını feature tabanlı bir pakette tutar. Aşağıdaki örneklerde bir `posts` feature'ı (query, mutation ve invalidation) ve bir `products` feature'ı (ikinci bir API origin'i ve sayfalanmış cache kayıtları) kullanılır. Paket yapısının kendisi [Feature Paket Mimarisi](feature-architecture.tr.md) dokümanında anlatılır.
+Projeler, uzak sunucu state'i için TanStack Query v5 kullanır ve her API alanını feature tabanlı bir pakette tutar. Aşağıdaki örneklerde bir `posts` feature'ı (query, mutation ve invalidation) ve bir `products` feature'ı (ikinci bir API origin'i ve paginated cache kayıtları) kullanılır. Paket yapısının kendisi [Feature Paket Mimarisi](feature-architecture.tr.md) dokümanında anlatılır.
 
 ## Ne nereye ait
 
@@ -72,7 +72,7 @@ return apiRequest<PostDto[]>('/posts', {
 
 Client varsayılan olarak `env.apiBaseUrl`'i kullanır, feature'a özel bir `baseUrl` kabul eder, boş query parametrelerini atlar, JSON body'yi serialize eder ve başarısız HTTP cevaplarında `ApiError` fırlatır. Hata fırlatmak önemlidir, çünkü TanStack Query reddedilen (rejected) bir promise'i hata olarak görür. Query fonksiyonunun verdiği `AbortSignal` `fetch`'e aktarılır; böylece artık gereksiz olan istekler iptal edilebilir.
 
-`VITE_API_BASE_URL` tarayıcıya açık bir yapılandırmadır, gizli bilgi (secret) değildir (bkz. [Ortam Yapılandırması](environment-configuration.tr.md)). Bir feature ikinci bir origin ile konuşuyorsa ona ayrı bir değişken verilir:
+`VITE_API_BASE_URL` tarayıcıya açık bir konfigürasyondur, secret değildir (bkz. [Environment Konfigürasyonu](environment-configuration.tr.md)). Bir feature ikinci bir origin ile konuşuyorsa ona ayrı bir değişken verilir:
 
 ```dotenv
 VITE_API_BASE_URL=https://api.example.com
@@ -168,13 +168,13 @@ await queryClient.invalidateQueries({ queryKey: POST_QUERY_KEYS.lists() })
 
 ## Mock ve simüle edilen backend'ler
 
-Bazı açık mock API'ler `POST`, `PUT`, `PATCH` ve `DELETE` isteklerini kabul eder ama sadece simüle eder: cevap başarılı görünür, ancak sunucu değişikliği kalıcı olarak saklamaz. Böyle bir backend'e karşı create akışı, mutation ve cache invalidation bağlantısının çalıştığını kanıtlar; ama yeniden çekilen listede oluşturulan kayıt görünmez. Bu durum sonucu cache'e elle yazarak "düzeltilmez"; invalidation mantığı gerçek backend için doğru kalmalıdır.
+Bazı açık mock API'ler `POST`, `PUT`, `PATCH` ve `DELETE` isteklerini kabul eder ama sadece simüle eder: cevap başarılı görünür, ancak sunucu değişikliği persist etmez. Böyle bir backend'e karşı create akışı, mutation ve cache invalidation bağlantısının çalıştığını kanıtlar; ama yeniden çekilen listede oluşturulan kayıt görünmez. Bu durum sonucu cache'e elle yazarak "düzeltilmez"; invalidation mantığı gerçek backend için doğru kalmalıdır.
 
 ## TanStack Query ile Zustand karşılaştırması
 
 TanStack Query, sunucuya ait asenkron veri için kullanılır:
 
-- API cevapları ve istek durumu
+- API cevapları ve request state'i
 - caching, deduplication, retry, refetch ve invalidation
 - uzak kaynakları senkronize eden mutation'lar
 
@@ -194,8 +194,8 @@ Başarılı query sonuçları Zustand'a kopyalanmaz. Bu, iki ayrı doğruluk kay
 4. Mutation key'leri, mutation hook'ları ve invalidation kuralları `hooks/use<Feature>Mutations.ts` içinde tutulur.
 5. Route seviyesindeki liste, detay ve oluşturma ekranları `pages` altına konur.
 6. Feature'a ait modal'lar ve tekrar kullanılan UI `components` altına konur.
-7. `services` dizini sadece gerçekten framework'ten bağımsız iş mantığı varsa eklenir.
-8. Loading, error, empty, success ve arka planda yenileme durumları sayfada veya component'te ele alınır.
+7. `services` klasörü sadece gerçekten framework'ten bağımsız iş mantığı varsa eklenir.
+8. Loading, error, empty, success ve arka planda yenileme state'leri sayfada veya component'te ele alınır.
 9. API client, hook ve kullanıcı akışı testleri eklenir.
 10. Sayfa `LazyPages.tsx` üzerinden eklenir; böylece route kodu lazy loading ile yüklenmeye devam eder (bkz. [Route Lazy Loading](route-lazy-loading.tr.md)).
 

@@ -2,7 +2,7 @@
 
 [🇬🇧 English](project-structure-and-path-aliases.md) | 🇹🇷 Türkçe
 
-Projeler, `src` dizininden başlayan import'lar için `@/` alias'ını kullanır.
+Projeler, `src` klasöründen başlayan import'lar için `@/` alias'ını kullanır.
 
 ## Neden alias kullanılır?
 
@@ -18,9 +18,9 @@ Kaynak alias'ı, aynı import'u onu yapan dosyanın derinliğinden bağımsız t
 import { env } from '@/config/env'
 ```
 
-Birbirine sıkı bağlı dosyalar için (bir component ve stylesheet'i gibi) relative import kullanılır. Başka bir kaynak modülden veya dizinden import ederken `@/` kullanılır.
+Birbirine sıkı bağlı dosyalar için (bir component ve stylesheet'i gibi) relative import kullanılır. Başka bir kaynak modülden veya klasörden import ederken `@/` kullanılır.
 
-## TypeScript yapılandırması
+## TypeScript konfigürasyonu
 
 Alias, `tsconfig.app.json` içinde tanımlanır:
 
@@ -36,9 +36,9 @@ Alias, `tsconfig.app.json` içinde tanımlanır:
 
 Bu tanım, alias'lı import'lar için TypeScript tip kontrolü ve editör otomatik tamamlaması sağlar.
 
-## Vite yapılandırması
+## Vite konfigürasyonu
 
-Vite 8, `paths` eşlemesini ilgili TypeScript yapılandırmasından doğrudan çözebilir:
+Vite 8, `paths` eşlemesini ilgili TypeScript konfigürasyonundan doğrudan çözebilir:
 
 ```ts
 export default defineConfig({
@@ -70,7 +70,7 @@ src/
 └── vite-env.d.ts # Vite and application global types
 ```
 
-Dizin, sadece uygulamada ona ait kod olduğunda eklenir. Boş mimari klasörleri yapıyı iyileştirmez, sadece tören ekler. `src/features` altındaki bir paket kendi server state'inin sahibidir; bkz. [TanStack Query ile Server State](server-state-tanstack-query.tr.md) ve [Feature Mimarisi](feature-architecture.tr.md).
+Klasör, sadece uygulamada ona ait kod olduğunda eklenir. Boş mimari klasörleri yapıyı iyileştirmez, sadece tören ekler. `src/features` altındaki bir paket kendi server state'inin sahibidir; bkz. [TanStack Query ile Server State](server-state-tanstack-query.tr.md) ve [Feature Mimarisi](feature-architecture.tr.md).
 
 ## Referans
 

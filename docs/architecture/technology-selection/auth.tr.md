@@ -1,8 +1,8 @@
-# Kimlik Doğrulama
+# Authentication
 
 [🇬🇧 English](auth.md) | 🇹🇷 Türkçe
 
-Bu doküman, kullanıcı kimlik doğrulamasının nerede yaşadığını anlatır: uygulamanın içinde mi, ayrı bir identity provider'da mı. Küçük projeler JWT access token ve refresh token rotation ile **framework'ün kendi auth'unu** kullanır. SSO, sosyal giriş veya aynı girişi paylaşan birden çok uygulama gerektiren orta ve büyük projeler bir identity provider kullanır: **Logto, Keycloak veya authentik**. Yetkilendirme (kim neyi yapabilir) her iki durumda da uygulamada kalır.
+Bu doküman, kullanıcı authentication'ının nerede yaşadığını anlatır: uygulamanın içinde mi, ayrı bir identity provider'da mı. Küçük projeler JWT access token ve refresh token rotation ile **framework'ün kendi auth'unu** kullanır. SSO, sosyal giriş veya aynı girişi paylaşan birden çok uygulama gerektiren orta ve büyük projeler bir identity provider kullanır: **Logto, Keycloak veya authentik**. Authorization (kim neyi yapabilir) her iki durumda da uygulamada kalır.
 
 ## Ölçeğe göre özet
 
@@ -24,7 +24,7 @@ Token modeli:
 
 - **Access token:** kısa ömürlü (dakikalar) bir JWT; `Authorization: Bearer ...` ile gönderilir, veritabanına gitmeden doğrulanır.
 - **Refresh token:** uzun ömürlü, opak, veritabanında **hash'lenmiş** olarak saklanır. Her kullanımda yeni bir refresh token verilir ve eskisi geçersiz olur (**rotation**). Daha önce kullanılmış bir refresh token tekrar gelirse token ailesinin tamamı iptal edilir (reuse detection), çünkü bu token'ın çalındığı anlamına gelir.
-- **Web istemcileri:** refresh token `HttpOnly`, `Secure`, `SameSite` bir cookie'de tutulur, asla `localStorage`'da değil. Mobil istemciler onu platformun güvenli depolamasında tutar.
+- **Web istemcileri:** refresh token `HttpOnly`, `Secure`, `SameSite` bir cookie'de tutulur, asla `localStorage`'da değil. Mobil istemciler onu platformun secure storage'ında tutar.
 - **Parolalar:** yavaş ve salt'lı bir algoritmayla (Argon2id veya bcrypt) hash'lenir. Asla şifrelenmez, asla loglanmaz.
 
 SSO, sosyal giriş veya birden çok uygulama ihtiyacı ortaya çıktığında giriş bir identity provider'a taşınır. Uygulamalar bundan sonra kendi token'larını üretmek yerine provider'ın token'larını (OIDC) doğrular.
@@ -49,7 +49,7 @@ SSO, sosyal giriş veya birden çok uygulama ihtiyacı ortaya çıktığında gi
 
 - **Ne zaman seçilir:** kurumsal ortamlar: SAML ve OIDC, LDAP/Active Directory federasyonu, başka provider'lara identity brokering, ince taneli policy'ler, çok sayıda realm ve client.
 - **Sinyaller:** müşteriler veya kurum IT'si SAML ya da AD entegrasyonu istiyor; çok sayıda dahili uygulama tek girişi paylaşmalı; proje zaten Java/Spring stack'inde.
-- **Trade-off'lar:** üçünün en olgunu ve en kapsamlısıdır, ama aynı zamanda en ağırı ve yapılandırması en karmaşık olanıdır. Giriş sayfalarını özelleştirmek kendi tema sistemini gerektirir. Upgrade'ler planlanmalıdır.
+- **Trade-off'lar:** üçünün en olgunu ve en kapsamlısıdır, ama aynı zamanda en ağırı ve konfigürasyonu en karmaşık olanıdır. Giriş sayfalarını özelleştirmek kendi tema sistemini gerektirir. Upgrade'ler planlanmalıdır.
 - **Çalıştırma maliyeti:** daha yüksek. Belirgin şekilde daha çok bellek isteyen Java (Quarkus tabanlı) bir servis ve bir veritabanı (PostgreSQL).
 
 ### authentik
@@ -77,7 +77,7 @@ Bunlar örnek senaryolardır, gerçek projeler değildir.
 - İkinci bir uygulama (başka bir ürün, admin aracı, partner portalı) aynı hesapları kullanmak zorunda.
 - Müşteriler kendi kimlik sistemleriyle SSO (OIDC veya SAML) istiyor.
 - Sosyal giriş, passwordless veya 2FA gereksinimleri bir iki provider'ın ötesine geçiyor.
-- Güvenlik veya uyumluluk incelemeleri merkezi oturum yönetimi, giriş denetimi ve hesap kilitleme politikaları istiyor.
+- Güvenlik veya uyumluluk incelemeleri merkezi session yönetimi, giriş denetimi ve hesap kilitleme politikaları istiyor.
 
 Geçiş yolu:
 
@@ -93,7 +93,7 @@ Geçiş yolu:
 - Düz metin saklanan ya da rotation olmadan tekrar kullanılan refresh token'lar.
 - Web uygulamalarında token'ları `localStorage`'da tutmak.
 - Framework'ünkini kullanmak yerine kendi parola hash'leme veya JWT imzalama kodunu yazmak.
-- Yetkilendirme kurallarını (roller, kiracı bazlı izinler) sadece identity provider'a koyup uygulamada kontrol etmemek.
+- Authorization kurallarını (roller, tenant bazlı izinler) sadece identity provider'a koyup uygulamada kontrol etmemek.
 - E-posta/parola girişli tek bir uygulama için Keycloak çalıştırmak.
 - Identity provider'ın kullanıcı ID'sini domain tablolarının primary key'i yapmak.
 - Bir identity provider kullanmak yerine kendi SSO veya SAML çözümünü yazmak.

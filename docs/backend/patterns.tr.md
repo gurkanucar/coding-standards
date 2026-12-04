@@ -21,9 +21,9 @@ Bu sözlük, job'lar, mesajlar ve dağıtık çağrılarla yapılan backend işl
 
 ## Outbox
 
-**Problem:** Bir işlem hem DB'ye yazar hem mesaj yayınlar. İkisi birlikte commit edilemez (dual write); biri başarılı olurken diğeri patlayabilir.
+**Problem:** Bir işlem hem DB'ye yazar hem mesaj publish eder. İkisi birlikte commit edilemez (dual write); biri başarılı olurken diğeri patlayabilir.
 
-**Nasıl:** Mesajı iş verisiyle **aynı transaction'da** bir `outbox` tablosuna yaz. Ayrı bir relay yayınlanmamış satırları okur, yayınlar ve yayınlandı olarak işaretler. Mesaj en az bir kez gider ve sadece iş verisi commit olduysa gider.
+**Nasıl:** Mesajı iş verisiyle **aynı transaction'da** bir `outbox` tablosuna yaz. Ayrı bir relay publish edilmemiş satırları okur, publish eder ve publish edildi olarak işaretler. Mesaj en az bir kez gider ve sadece iş verisi commit olduysa gider.
 
 ```java
 @Transactional
@@ -41,7 +41,7 @@ public void closeLesson(UUID lessonId) {
 
 **Problem:** At-least-once teslimatta aynı mesaj birden fazla kez gelebilir (relay retry'ı, çökme veya rebalance sonrası broker'ın yeniden teslimi).
 
-**Nasıl:** İşlenen her mesajın id'sini kaydet (UNIQUE anahtarlı bir inbox tablosu) ya da sonucun doğal anahtarına UNIQUE constraint koyup işten önce kontrol et. İkinci teslimat etkisiz kalır.
+**Nasıl:** İşlenen her mesajın id'sini kaydet (UNIQUE key'li bir inbox tablosu) ya da sonucun natural key'ine UNIQUE constraint koyup işten önce kontrol et. İkinci teslimat etkisiz kalır.
 
 **Pratikte:** Case A (`reports.lesson_id UNIQUE` + `existsByLessonId`) ve [Asenkron İşler, Scheduler ve Mesajlaşma](async-jobs-and-messaging.tr.md)'nın 5. bölümü.
 
@@ -60,13 +60,13 @@ Saga atomiklik değil, eventual consistency sağlar: adımlar arasında sistem g
 
 **Problem:** Birden fazla kaynaktaki (iki veritabanı, bir veritabanı ve bir broker) değişiklikleri atomik olarak commit etmek.
 
-**Nasıl:** Bir koordinatör her katılımcıdan hazırlanmasını ister, sonra hepsine commit ya da hepsine rollback söyler. Güçlü tutarlılık sağlar, ama katılımcılar koordinatörü beklerken kilit tutar ve koordinatör çökerse takılı kalabilirler. Ölçekte pratik değildir. **Outbox ve saga pragmatik alternatiflerdir.**
+**Nasıl:** Bir koordinatör her katılımcıdan hazırlanmasını ister, sonra hepsine commit ya da hepsine rollback söyler. Güçlü tutarlılık sağlar, ama katılımcılar koordinatörü beklerken lock tutar ve koordinatör çökerse takılı kalabilirler. Ölçekte pratik değildir. **Outbox ve saga pragmatik alternatiflerdir.**
 
 ## CQRS
 
 **Problem:** Yazmak için iyi olan model (normalize, doğrulanmış, transaction'lı) okumak için kötüdür (ekranlar join'lenmiş, denormalize, önceden toplanmış veri ister) ya da tersi.
 
-**Nasıl:** Okuma modelini yazma modelinden ayır. Bu bir spektrumdur: aynı DB üzerinde ayrı sorgu sınıfları ve projection'lar; salt okunur view'lar veya replikalar; event'lerle beslenen tamamen ayrı bir okuma deposu (örneğin bir arama indeksi). İleri gittikçe **eventual consistency**'yi daha fazla kabul edersin: bir okuma kısa süreliğine son yazmadan eski veriyi gösterebilir.
+**Nasıl:** Okuma modelini yazma modelinden ayır. Bu bir spektrumdur: aynı DB üzerinde ayrı sorgu sınıfları ve projection'lar; salt okunur view'lar veya replikalar; event'lerle beslenen tamamen ayrı bir read store (örneğin bir arama indeksi). İleri gittikçe **eventual consistency**'yi daha fazla kabul edersin: bir okuma kısa süreliğine son yazmadan eski veriyi gösterebilir.
 
 ## Teslimat semantiği
 
@@ -84,10 +84,10 @@ Başka sistemlere yapılan çağrılar patlar, yavaşlar veya takılır. Standar
 
 | Araç | Ne yapar |
 | --- | --- |
-| Timeout | Belli bir süreden sonra beklemeyi bırakır. Her dışa giden çağrıda zorunludur; yoksa thread'ler birikir ve havuz kilitlenir. |
+| Timeout | Belli bir süreden sonra beklemeyi bırakır. Her dışa giden çağrıda zorunludur; yoksa thread'ler birikir ve pool kilitlenir. |
 | Retry + back-off | Artan aralıklarla tekrar dener. Sadece idempotent çağrılar ya da idempotency key ile gönderilen çağrılar için. |
 | Circuit breaker | Tekrarlanan hatalardan sonra bir süre çağırmayı keser. Durumlar: **closed** (çağrılar geçer), **open** (çağrılar hemen hata alır), **half-open** (birkaç deneme çağrısı tekrar kapanıp kapanmayacağına karar verir). |
-| Bulkhead | Her bağımlılığa kendi sınırlı thread veya connection havuzunu verir; tek bir yavaş bağımlılık her şeyi tüketemez. |
+| Bulkhead | Her dependency'ye kendi sınırlı thread veya connection pool'unu verir; tek bir yavaş dependency her şeyi tüketemez. |
 | Rate limiting | Bir zaman penceresinde yapılan veya kabul edilen çağrı sayısını sınırlar. |
 
 **Pratikte:** Dışa giden çağrılar [Dış Servisler ve Dosyalar](external-services-and-files.tr.md)'da; idempotency key ve retry'lı dış çağrı Case A'da; DB'den sayılan iş kuralı rate limit'i Case B'de.
@@ -98,7 +98,7 @@ Bir job nasıl başlatılır:
 
 | Tetik | Anlamı | Örnek |
 | --- | --- | --- |
-| `enqueue` | Bir olay oldu: şimdi, bir kez çalıştır | "Bu raporu üret" (Case B) |
+| `enqueue` | Bir event oldu: şimdi, bir kez çalıştır | "Bu raporu üret" (Case B) |
 | `schedule(instant)` | Gelecekte bir anda, bir kez çalıştır | "Dersten 24 saat önce hatırlatma gönder" |
 | `@Recurring` / `@Scheduled` | Takvime göre tekrar tekrar çalıştır | Outbox relay, gece temizliği (Case C) |
 

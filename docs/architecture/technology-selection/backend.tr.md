@@ -23,11 +23,11 @@ Bu doküman, yeni bir backend'in hangi dil ve HTTP framework'üyle yazılacağı
 Hangi stack seçilirse seçilsin her backend aynı temeli sağlar:
 
 - OpenAPI sözleşmesi varsa (önerilir, zorunlu değil) gerçek davranışla aynıdır.
-- Her girdinin (gövde, query, path, header) sunucuda doğrulanması.
+- Her girdinin (body, query, path, header) sunucuda doğrulanması.
 - Her istekte trace ID taşıyan yapısal (JSON) loglar.
 - Container platformu için liveness ve readiness endpoint'leri.
 - Deploy sırasında çalışan, versiyonlu veritabanı migration'ları.
-- Ortam değişkenleriyle konfigürasyon; image içinde secret yok.
+- Environment variable'larla konfigürasyon; image içinde secret yok.
 - Graceful shutdown: yeni istek almayı bırak, süren işi bitir, sonra çık.
 - CI'da build edilen ve Docker Compose ile deploy edilen bir Docker image'ı (bkz. [deployment.tr.md](deployment.tr.md)).
 
@@ -36,7 +36,7 @@ Hangi stack seçilirse seçilsin her backend aynı temeli sağlar:
 ### Go + chi
 
 - **Ne zaman seçilir:** RAM, CPU veya maliyetin gerçek bir sınır olduğu küçük ve orta projeler: ucuz VPS, tek sunucuda çok sayıda küçük servis, edge veya IoT cihazları, CLI benzeri worker'lar, yüksek trafikli endpoint'ler.
-- **Sinyaller:** hedef sunucunun belleği az; servis hızlı açılmalı veya çok sayıda instance olarak çalışmalı; iş yükü çok sayıda eşzamanlı bağlantıyla I/O ağırlıklı; teslim edilecek şey kurulacak runtime'ı olmayan tek bir binary.
+- **Sinyaller:** hedef sunucunun belleği az; servis hızlı açılmalı veya çok sayıda instance olarak çalışmalı; iş yükü çok sayıda concurrent bağlantıyla I/O ağırlıklı; teslim edilecek şey kurulacak runtime'ı olmayan tek bir binary.
 - **Ödünleşimler:** başka ekosistemlerin hazır verdiği şeyler (doğrulama, ORM benzeri eşleme, admin araçları) için daha çok el yazımı kod gerekir. Hata yönetimi açık ve uzundur. TypeScript frontend'le paylaşılan tip yoktur; köprü OpenAPI sözleşmesidir. chi sadece routing ve middleware verir; veritabanı erişimi (ör. `database/sql`, `pgx`, `sqlc`), doğrulama ve konfigürasyon ayrıca seçilir ve proje bazında standartlaştırılmalıdır.
 - **İşletme maliyeti:** üçü içinde en düşüğü. Küçük bir Docker image'ı (çoğunlukla distroless veya scratch tabanlı), düşük boşta bellek, JIT ısınması yok.
 
@@ -44,7 +44,7 @@ Hangi stack seçilirse seçilsin her backend aynı temeli sağlar:
 
 - **Ne zaman seçilir:** kaynakların sorun olmadığı küçük projeler ve varsayılan olarak orta projeler: tek ekibin geliştirdiği ürünler, SaaS'lar, paneller ve bunların API'leri.
 - **Sinyaller:** ekip React frontend'i zaten TypeScript'le yazıyor; teslim hızı instance başı bellekten daha önemli; tipler veya Zod şemaları istemci ile sunucu arasında paylaşılmalı.
-- **Ödünleşimler:** Hono tam bir framework değil, router ve middleware katmanıdır; ORM, doğrulama, arka plan işleri ve DI projede seçilir (seçim projeler arasında aynı tutulur). npm bağımlılık ağacı büyüktür; düzenli güncelleme ve denetim gerekir. CPU ağırlıklı iş event loop'u bloklar; worker thread'lere veya ayrı bir worker process'e taşınmalıdır. Runtime'da tip güvenliği sadece girdinin doğrulandığı yerde vardır.
+- **Ödünleşimler:** Hono tam bir framework değil, router ve middleware katmanıdır; ORM, doğrulama, background job'lar ve DI projede seçilir (seçim projeler arasında aynı tutulur). npm dependency ağacı büyüktür; düzenli güncelleme ve denetim gerekir. CPU ağırlıklı iş event loop'u bloklar; worker thread'lere veya ayrı bir worker process'e taşınmalıdır. Runtime'da tip güvenliği sadece girdinin doğrulandığı yerde vardır.
 - **İşletme maliyeti:** orta. Bir Node.js process'i Go binary'sinden belirgin şekilde fazla, tipik bir JVM servisinden ise çok daha az bellek kullanır. Build kodu bundle etmiyorsa `node_modules` yüzünden image'lar büyür.
 
 ### Java + Spring Boot
@@ -62,7 +62,7 @@ Bunlar kararların nasıl uygulandığını gösteren örnek senaryolardır. Ger
 | --- | --- | --- | --- | --- |
 | Tek kart bilgisayarda çalışan ev sensörü gateway'i | Küçük | Az RAM, ARM cihaz, gözetimsiz çalışmalı | **Go + chi** | ARM için derlenmiş tek binary, küçük bellek ayak izi |
 | Randevu planlama için B2B SaaS | Orta | Tek ekip, orta trafik, React frontend | **TypeScript + Hono** | Orta ölçek için varsayılan; paylaşılan tipler geliştirmeyi hızlandırır |
-| Düşük maliyetli sunucularda çok kiracılı izleme ajanı veri toplama | Orta | Yüksek istek hızı, instance başı maliyet önemli | **Go + chi** | Kaynak ve performans, paylaşılan tiplerden daha önemli |
+| Düşük maliyetli sunucularda multi-tenant izleme ajanı veri toplama | Orta | Yüksek istek hızı, instance başı maliyet önemli | **Go + chi** | Kaynak ve performans, paylaşılan tiplerden daha önemli |
 | Sigorta poliçe ve hasar platformu | Büyük | Birden fazla ekip, uzun ömür, çok sayıda kurumsal entegrasyon, denetimler | **Java + Spring Boot** | Kurumsal doğası daha ağır stack'i haklı çıkarır |
 
 ## Bir sonraki seviyeye ne zaman geçilir

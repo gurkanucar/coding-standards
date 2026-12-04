@@ -6,9 +6,9 @@ Uygulamalar route tanımlarını hafif tutar ve her sayfanın kodunu sadece o ro
 
 ## Sayfalar neden bölünür
 
-Statik bir sayfa import'u, o sayfayı ve bağımlılıklarını uygulamanın ilk yüklenen modül grafiğine koyar. Dashboard'lar, grafikler, formlar ve component katalogları büyüdükçe bu pahalı hale gelir. Dinamik import, Vite'a bir code-splitting sınırı verir; böylece production build'i, tarayıcının ihtiyaç anında isteyebileceği ayrı sayfa chunk'ları üretir.
+Statik bir sayfa import'u, o sayfayı ve dependency'lerini uygulamanın ilk yüklenen modül grafiğine koyar. Dashboard'lar, grafikler, formlar ve component katalogları büyüdükçe bu pahalı hale gelir. Dinamik import, Vite'a bir code-splitting sınırı verir; böylece production build'i, tarayıcının ihtiyaç anında isteyebileceği ayrı sayfa chunk'ları üretir.
 
-Ortak kabuğun, aktif sayfanın ve yükleme durumunun görevleri farklıdır:
+Ortak kabuğun, aktif sayfanın ve loading state'inin görevleri farklıdır:
 
 ```text
 RouterProvider
@@ -41,7 +41,7 @@ const PostDetailPage = lazy(async () => ({
 }))
 ```
 
-`@/features/posts/pages` import edilirse barrel, yeniden dışa aktardığı her sayfayı yükler. Her çağrı `lazy` kullansa bile liste, detay ve düzenleme route'ları aynı chunk'ta birleşir. Barrel'lar bir feature'ın API'sini normal tüketicilere açmak için hâlâ faydalıdır (bkz. [Feature Mimarisi](feature-architecture.tr.md)); ama route sınırları her zaman en uçtaki sayfa dosyasını göstermelidir.
+`@/features/posts/pages` import edilirse barrel, yeniden dışa aktardığı her sayfayı yükler. Her çağrı `lazy` kullansa bile liste, detay ve düzenleme route'ları aynı chunk'ta birleşir. Barrel'lar bir feature'ın API'sini normal consumer'lara açmak için hâlâ faydalıdır (bkz. [Feature Mimarisi](feature-architecture.tr.md)); ama route sınırları her zaman en uçtaki sayfa dosyasını göstermelidir.
 
 Sayfa default export kullanıyorsa kısa yazım yeterlidir:
 
@@ -89,9 +89,9 @@ Uygulama alt route'ları içerik alanı varyantını kullanır:
 
 ## Suspense neyi kapsar
 
-Bu yapı, React lazy component kodunu beklerken devreye girer. Bir effect'te veya click handler'da başlatılan rastgele istekleri otomatik olarak takip etmez. Veri yükleme için Suspense destekli bir veri kaynağı ya da o isteğe uygun açık bir yükleme durumu gerekir (bkz. [TanStack Query ile Server State](server-state-tanstack-query.tr.md)).
+Bu yapı, React lazy component kodunu beklerken devreye girer. Bir effect'te veya click handler'da başlatılan rastgele istekleri otomatik olarak takip etmez. Veri yükleme için Suspense destekli bir veri kaynağı ya da o isteğe uygun açık bir loading state gerekir (bkz. [TanStack Query ile Server State](server-state-tanstack-query.tr.md)).
 
-Reddedilen dinamik import'lar en yakın error boundary'ye iletilir. Bu yüzden route ağacı, Suspense yükleme durumlarının yanında `errorElement` kurtarma ekranlarını da tutar. Bkz. [Hata Yönetimi](error-handling.tr.md).
+Reddedilen dinamik import'lar en yakın error boundary'ye iletilir. Bu yüzden route ağacı, Suspense loading state'lerinin yanında `errorElement` kurtarma ekranlarını da tutar. Bkz. [Hata Yönetimi](error-handling.tr.md).
 
 ## Lazy route'ları test etme
 

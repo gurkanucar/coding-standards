@@ -2,14 +2,14 @@
 
 [🇬🇧 English](exposed-endpoints.md) | 🇹🇷 Türkçe
 
-Bu doküman internetten erişilebilir hale gelen yönetim, debug ve dokümantasyon endpoint'lerini anlatır: Spring Boot Actuator, Go `pprof`/`expvar`, Swagger UI ve OpenAPI spec'leri, sızan `.git`/`.env` dosyaları, source map'ler, dev server'lar, fazla konuşan health check'ler ve yönetim panelleri. Bunların hiçbiri akıllıca bir exploit gerektirmez. Doğru URL'i isteyen herkes ortam değişkenlerini okuyabilir, secret dolu bir bellek dump'ı indirebilir, log seviyelerini değiştirebilir ya da admin route'ları dahil API'nin tam haritasını çıkarabilir. Geliştirme sırasında eklemesi kolay, release'te unutması daha da kolaydır. Bu yüzden production her release'ten önce dışarıdan kontrol edilmelidir.
+Bu doküman internetten erişilebilir hale gelen yönetim, debug ve dokümantasyon endpoint'lerini anlatır: Spring Boot Actuator, Go `pprof`/`expvar`, Swagger UI ve OpenAPI spec'leri, sızan `.git`/`.env` dosyaları, source map'ler, dev server'lar, fazla konuşan health check'ler ve yönetim panelleri. Bunların hiçbiri akıllıca bir exploit gerektirmez. Doğru URL'i isteyen herkes environment variable'ları okuyabilir, secret dolu bir bellek dump'ı indirebilir, log seviyelerini değiştirebilir ya da admin route'ları dahil API'nin tam haritasını çıkarabilir. Geliştirme sırasında eklemesi kolay, release'te unutması daha da kolaydır. Bu yüzden production her release'ten önce dışarıdan kontrol edilmelidir.
 
 ## Hızlı kontrol listesi
 
 - [ ] Actuator public port'ta sadece `health` (içeriği zararsızsa `info`) açar; asla `include=*` kullanılmaz.
 - [ ] `/heapdump`, `/env`, `/configprops`, `/threaddump`, `/loggers`, `/mappings`, `/beans`, `/shutdown` internetten hiçbir zaman erişilemez.
 - [ ] Diğer yönetim endpoint'leri localhost'a veya iç ağa bağlı ayrı bir management port'unda durur ve Spring Security ile korunur.
-- [ ] Anonim kullanıcı için `management.endpoint.health.show-details` değeri `never`'dır; bağımlılık detayları public değildir.
+- [ ] Anonim kullanıcı için `management.endpoint.health.show-details` değeri `never`'dır; dependency detayları public değildir.
 - [ ] Go profiler'ları (`net/http/pprof`, `expvar`) sadece iç listener'da çalışır; public sunucu asla `http.DefaultServeMux` kullanmaz.
 - [ ] Swagger UI ve OpenAPI spec production'da kapalıdır, auth arkasındadır ya da sadece public API'yi içeren bir spec'le sınırlıdır.
 - [ ] `.git/`, `.env`, source map'ler ve yedek dosyalar web sunucusu tarafından servis edilmez; static build'de ve Docker image'ında yer almaz.
@@ -26,10 +26,10 @@ Bu doküman internetten erişilebilir hale gelen yönetim, debug ve dokümantasy
 | Endpoint | Anonim bir istekçinin eline geçen |
 | --- | --- |
 | `/actuator/env`, `/actuator/configprops` | Bütün property kaynakları ve bağlanmış konfigürasyon: veritabanı URL'leri, host adları, feature flag'ler; sanitization kapalıysa secret değerlerin kendisi (bkz. hata 2). |
-| `/actuator/heapdump` | JVM heap'inin tam dump'ı (HPROF). Bellekteki her nesneyi içerir: DB şifreleri, JWT imzalama anahtarları, OAuth client secret'ları, session ve refresh token'lar, son request body'leri ve kullanıcı verisi. Sanitization burada uygulanmaz. |
+| `/actuator/heapdump` | JVM heap'inin tam dump'ı (HPROF). Bellekteki her nesneyi içerir: DB şifreleri, JWT signing key'leri, OAuth client secret'ları, session ve refresh token'lar, son request body'leri ve kullanıcı verisi. Sanitization burada uygulanmaz. |
 | `/actuator/threaddump` | Bütün thread'lerin stack trace'leri: iç sınıf adları, kullanılan kütüphaneler ve uygulamanın o anda ne yaptığı. |
 | `/actuator/mappings` | HTTP metodu ve handler'ıyla birlikte, iç ve admin endpoint'leri dahil her route. Hazır bir saldırı haritası. |
-| `/actuator/beans` | Her Spring bean'i ve bağımlılıkları: mimari, kütüphaneler, entegrasyonlar. |
+| `/actuator/beans` | Her Spring bean'i ve dependency'leri: mimari, kütüphaneler, entegrasyonlar. |
 | `/actuator/loggers` | Çalışma anında log seviyesini değiştirmek için `POST` kabul eder. HTTP client veya security paketlerini `DEBUG`/`TRACE` yapmak token'ları ve request body'lerini log'a düşürebilir ya da diski doldurabilir. |
 | `/actuator/shutdown` | Tek bir `POST` ile uygulamayı durdurur (varsayılan olarak kapalıdır, ama web'e açık bir uygulamada asla açılmamalıdır). |
 | `/actuator/httpexchanges` | Son request ve response'lar: query string'li URL'ler, header'lar ve bunların taşıdığı her şey. |
@@ -105,7 +105,7 @@ management:
 
 **Hata:** Actuator'ı API ile aynı port'ta ve aynı reverse proxy üzerinden sunmak, `/actuator/**` için hiçbir güvenlik kuralı tanımlamamak; böylece açılan her şeye herkes erişir.
 
-**Neden tehlikeli:** Özenle sınırlanmış bir liste bile zamanla büyür (metrikler için `prometheus`, bir incident için `loggers`). Yönetim endpoint'leri public port'u paylaşıyorsa her ekleme anında internete çıkar. Proxy'nin hiç yönlendirmediği ayrı bir management port'u ve path üzerinde authentication, birbirinden bağımsız iki katman sağlar.
+**Neden tehlikeli:** Özenle sınırlanmış bir liste bile zamanla büyür (metrikler için `prometheus`, bir incident için `loggers`). Yönetim endpoint'leri public port'u paylaşıyorsa her ekleme anında internete çıkar. Proxy'nin hiç route etmediği ayrı bir management port'u ve path üzerinde authentication, birbirinden bağımsız iki katman sağlar.
 
 ```java
 // ❌ the API chain permits everything under /actuator
@@ -140,7 +140,7 @@ SecurityFilterChain actuatorChain(HttpSecurity http) throws Exception {
 }
 ```
 
-Load balancer veya orkestratör liveness/readiness probe'larına ihtiyaç duyuyorsa port'u public açmak yerine probe'ları management port'una yönlendirin (`management.endpoint.health.probes.enabled=true`). Container içinde `127.0.0.1` kullanılıyorsa probe'lar container içinden çalışmalıdır; başka container'ların erişmesi gerekiyorsa container arayüzüne bind edin ve port'u publish etmeyin.
+Load balancer veya orkestratör liveness/readiness probe'larına ihtiyaç duyuyorsa port'u public açmak yerine probe'ları management port'una route edin (`management.endpoint.health.probes.enabled=true`). Container içinde `127.0.0.1` kullanılıyorsa probe'lar container içinden çalışmalıdır; başka container'ların erişmesi gerekiyorsa container arayüzüne bind edin ve port'u publish etmeyin.
 
 **Nasıl yakalanır:** Reverse proxy'nin (nginx, Dokploy'daki Traefik) management port'una route'u olmadığını kontrol edin. `MockMvc`/`WebTestClient` ile `/actuator/env`'e anonim istek atıp 401/403/404 bekleyen bir integration test ekleyin.
 
@@ -301,7 +301,7 @@ Next.js'te `productionBrowserSourceMaps` kapalı kalsın (varsayılan) ve `next 
 
 ## 8. Fazla konuşan health ve status endpoint'leri
 
-**Hata:** Runtime sürümlerini, bağımlılık sürümlerini, host adlarını veya connection string'leri dönen elle yazılmış bir `/health` ya da `/status` endpoint'i veya `show-details: always` ile Actuator health.
+**Hata:** Runtime sürümlerini, dependency sürümlerini, host adlarını veya connection string'leri dönen elle yazılmış bir `/health` ya da `/status` endpoint'i veya `show-details: always` ile Actuator health.
 
 **Neden tehlikeli:** Health endpoint'leri tasarım gereği public'tir, bu yüzden tarayıcıların ilk istediği şeydir. Tam sürüm bilgisi saldırganın bilinen açıklarla eşleştirme yapmasını sağlar; connection string'ler şifre içerebilir. Her çağrıda veritabanına ping atan detaylı bir readiness kontrolü, veritabanına yük bindirmek için de kullanılabilir.
 
@@ -336,7 +336,7 @@ serve({ fetch: internal.fetch, port: 9000, hostname: '127.0.0.1' })
 
 **Hata:** RabbitMQ management (15672), pgAdmin, Grafana, Kafka UI'ları, Adminer, Portainer veya Dokploy panelini sunucunun public IP'sinde, sadece bir login formuyla (çoğu zaman varsayılan bilgilerle) korunarak yayımlamak.
 
-**Neden tehlikeli:** Bu paneller tam kontrol verir: kuyrukları okumak ve boşaltmak, SQL çalıştırmak, iç veri içeren dashboard'ları görmek, container'ları yeniden deploy etmek. İnternete açık bir login formu credential stuffing'e ve panelin kendisindeki her açığa maruz kalır. Docker'ın publish ettiği port'ların `ufw` gibi host firewall kurallarını atlayabildiğini unutmayın.
+**Neden tehlikeli:** Bu paneller tam kontrol verir: queue'ları okumak ve boşaltmak, SQL çalıştırmak, iç veri içeren dashboard'ları görmek, container'ları yeniden deploy etmek. İnternete açık bir login formu credential stuffing'e ve panelin kendisindeki her açığa maruz kalır. Docker'ın publish ettiği port'ların `ufw` gibi host firewall kurallarını atlayabildiğini unutmayın.
 
 ```yaml
 # ❌ docker-compose.yml: management UI on every interface
@@ -362,7 +362,7 @@ services:
 
 **Hata:** Hassas path'leri gerçek production URL'ine hiç istemeden, repo'daki konfigürasyonun "doğru görünmesine" güvenmek.
 
-**Neden tehlikeli:** Geçerli konfigürasyonu profiller, ortam değişkenleri, Dokploy ayarları ve reverse proxy birlikte belirler. `SPRING_PROFILES_ACTIVE`'deki bir yazım hatası ya da sunucuda kalmış bir dev `.env` dosyası, `include=*`'ı veya Swagger'ı sessizce geri getirir. İnternetteki tarayıcılar bu path'leri sürekli kontrol eder; sızıntıyı önce sizin bulmanız gerekir.
+**Neden tehlikeli:** Geçerli konfigürasyonu profiller, environment variable'lar, Dokploy ayarları ve reverse proxy birlikte belirler. `SPRING_PROFILES_ACTIVE`'deki bir yazım hatası ya da sunucuda kalmış bir dev `.env` dosyası, `include=*`'ı veya Swagger'ı sessizce geri getirir. İnternetteki tarayıcılar bu path'leri sürekli kontrol eder; sızıntıyı önce sizin bulmanız gerekir.
 
 ```sh
 #!/usr/bin/env sh

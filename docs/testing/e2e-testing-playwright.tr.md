@@ -9,7 +9,7 @@ Postman rehberinde ([api-testing-postman.tr.md](api-testing-postman.tr.md)) kull
 
 Çalıştırılabilir proje [`examples/testing/playwright`](https://github.com/gurkanucar/coding-standards/tree/main/examples/testing/playwright) altındadır. Bu testlerin unit ve integration testlerinin yanında nerede durduğu için [backend-testing.tr.md](backend-testing.tr.md), yük ve performans testleri için [load-testing.tr.md](load-testing.tr.md) dokümanına bakın.
 
-> **API mi E2E mi, hangisini yazmalıyım?** API testleri hızlı ve kararlıdır; sözleşmeyi (status, body, header) doğrular. UI testleri daha yavaştır ama tüm yığının gerçek bir kullanıcı için çalıştığını kanıtlar. Sağlıklı bir test paketi çoğunlukla API testlerinden oluşur; üstünde kritik akışları kapsayan ince bir UI katmanı bulunur.
+> **API mi E2E mi, hangisini yazmalıyım?** API testleri hızlı ve kararlıdır; sözleşmeyi (status, body, header) doğrular. UI testleri daha yavaştır ama tüm stack'in gerçek bir kullanıcı için çalıştığını kanıtlar. Sağlıklı bir test paketi çoğunlukla API testlerinden oluşur; üstünde kritik akışları kapsayan ince bir UI katmanı bulunur.
 
 ---
 
@@ -21,11 +21,11 @@ Tüm yollar `examples/testing/playwright` klasörüne göredir.
 | --- | --- |
 | `playwright.config.js` | Config; mock sunucuyu `webServer` ile otomatik başlatır |
 | `package.json` | `@playwright/test` + script'ler |
-| `tests/fixtures.js` | Özel fixture'lar: `api` (yetkili), `anon`, `authToken` |
+| `tests/fixtures.js` | Özel fixture'lar: `api` (authenticated), `anon`, `authToken` |
 | `tests/api/auth.spec.js` | Login, register, 401 negatif testleri |
-| `tests/api/users.spec.js` | Users: sayfalama, filtre, tam CRUD yaşam döngüsü |
+| `tests/api/users.spec.js` | Users: pagination, filtre, tam CRUD yaşam döngüsü |
 | `tests/api/items.spec.js` | Items: filtreler, fiyat aralığı, CRUD |
-| `tests/ui/auth.setup.js` | Oturumu bir kez kaydeden tarayıcı login'i |
+| `tests/ui/auth.setup.js` | Session'ı bir kez kaydeden tarayıcı login'i |
 | `tests/ui/users.spec.js` | Demo SPA'ya karşı UI CRUD akışı |
 | `tests/ui/pages/UsersPage.js` | `/app` sayfası için Page Object Model |
 
@@ -103,7 +103,7 @@ test("a descriptive name", async ({ api }) => {  // { } destructures fixtures
 
 - **`test(name, fn)`** bir test tanımlar. İlişkili testler `test.describe(...)` ile gruplanır.
 - **Destructure edilen argüman** (`{ api }`, `{ page }`, `{ request }`) *fixture*'ları getirir: Playwright onları ihtiyaç anında kurar, test bitince kaldırır.
-- **`expect`** Playwright'ın assertion kütüphanesidir. UI tarafında *otomatik bekleyen ve tekrar deneyen* matcher'ları vardır (örneğin `toBeVisible()` görünür olana ya da süre dolana kadar tekrar dener).
+- **`expect`** Playwright'ın assertion kütüphanesidir. UI tarafında *otomatik bekleyen ve retry eden* matcher'ları vardır (örneğin `toBeVisible()` görünür olana ya da timeout olana kadar retry eder).
 - Testler varsayılan olarak **izole ve paraleldir**; her biri kendi context'ini alır.
 
 Kullanacağınız yerleşik fixture'lar:
@@ -113,15 +113,15 @@ Kullanacağınız yerleşik fixture'lar:
 | `request` | Bir `APIRequestContext` (`baseURL` uygulanmış HTTP istemcisi) |
 | `page` | Bir tarayıcı sekmesi |
 | `context` | Bir tarayıcı context'i (izole cookie/storage) |
-| `baseURL` | Yapılandırılmış base URL |
+| `baseURL` | Konfigüre edilmiş base URL |
 
-`fixtures.js` içinde üç tane de kendimiz ekliyoruz: **`api`** (yetkili HTTP), **`anon`** (yetkisiz), **`authToken`** (ham token).
+`fixtures.js` içinde üç tane de kendimiz ekliyoruz: **`api`** (authenticated HTTP), **`anon`** (auth'suz), **`authToken`** (ham token).
 
 ---
 
 ## Login → CRUD akışı (API)
 
-Bu mock, **Bearer token** ile kimlik doğrular: `POST /auth/login` → `{ token }` → korumalı her çağrıda `Authorization: Bearer <token>` gönderilir. Endpoint'ler [../api/rest/rest-api-design.tr.md](../api/rest/rest-api-design.tr.md) dokümanındaki kurallara uyar. Akışın tamamı:
+Bu mock, **Bearer token** ile authentication yapar: `POST /auth/login` → `{ token }` → korumalı her çağrıda `Authorization: Bearer <token>` gönderilir. Endpoint'ler [../api/rest/rest-api-design.tr.md](../api/rest/rest-api-design.tr.md) dokümanındaki kurallara uyar. Akışın tamamı:
 
 ```
 login ──▶ token ──▶ POST /users (create) ──▶ GET /users/:id (read)
@@ -131,7 +131,7 @@ login ──▶ token ──▶ POST /users (create) ──▶ GET /users/:id (r
 
 ### Fixture'lar: bir kez login ol, her yerde kullan
 
-[`tests/fixtures.js`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/playwright/tests/fixtures.js) **worker başına bir kez** login olur ve her teste önceden yetkilendirilmiş bir context verir. Bir spec içinde login'i asla tekrarlamazsınız. Kısaltılmış hali:
+[`tests/fixtures.js`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/playwright/tests/fixtures.js) **worker başına bir kez** login olur ve her teste önceden authenticate edilmiş bir context verir. Bir spec içinde login'i asla tekrarlamazsınız. Kısaltılmış hali:
 
 ```javascript
 import { test as base, request, expect } from "@playwright/test";
@@ -248,7 +248,7 @@ page.getByTestId("user-row");            // data-testid escape hatch
 page.locator(".btn.btn-primary > span:nth-child(2)");
 ```
 
-Aksiyonlar ve assertion'lar otomatik olarak bekler/tekrar dener:
+Aksiyonlar ve assertion'lar otomatik olarak bekler/retry eder:
 
 ```javascript
 await page.getByLabel("Email").fill("alice@example.com");
@@ -256,9 +256,9 @@ await page.getByRole("button", { name: "Sign in" }).click();
 await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 ```
 
-### storageState ile oturumu yeniden kullanma
+### storageState ile session'ı yeniden kullanma
 
-UI'da oturum bir Bearer header'da değil, **cookie / localStorage**'da tutulur. Kalıp şudur: bir **setup project** içinde bir kez login olun, oturumu bir dosyaya kaydedin ve her testte yeniden kullanın.
+UI'da session bir Bearer header'da değil, **cookie / localStorage**'da tutulur. Kalıp şudur: bir **setup project** içinde bir kez login olun, session'ı bir dosyaya kaydedin ve her testte yeniden kullanın.
 
 `tests/ui/auth.setup.js`:
 
@@ -277,7 +277,7 @@ setup("authenticate", async ({ page }) => {
 });
 ```
 
-Bu, `playwright.config.js` içinde zaten bağlı: önce `setup` project'i çalışır, `chromium` onun kaydettiği oturumu kullanır:
+Bu, `playwright.config.js` içinde zaten bağlı: önce `setup` project'i çalışır, `chromium` onun kaydettiği session'ı kullanır:
 
 ```javascript
 projects: [
@@ -326,7 +326,7 @@ export class UsersPage {
 
 ### UI Login → CRUD akışı
 
-Oturum yeniden kullanılıp bir page object da olunca spec küçücük kalır ve bir kullanıcı hikayesi gibi okunur (`tests/ui/users.spec.js`):
+Session yeniden kullanılıp bir page object da olunca spec küçücük kalır ve bir kullanıcı hikayesi gibi okunur (`tests/ui/users.spec.js`):
 
 ```javascript
 import { test, expect } from "@playwright/test";
@@ -426,8 +426,8 @@ Karşılaştırmanın Postman tarafı [api-testing-postman.tr.md](api-testing-po
 | | Postman / Newman | Playwright |
 | --- | --- | --- |
 | En iyi olduğu iş | Hızlı API keşfi, paylaşılabilir collection'lar | Kod öncelikli API **ve** tarayıcı E2E |
-| Oturumu yeniden kullanma | Token, test script'inde environment değişkenine kaydedilir | Worker fixture (API) / `storageState` (UI) |
-| Assertion'lar | Chai (`pm.expect`) | Playwright `expect` (UI'da otomatik tekrar dener) |
+| Session'ı yeniden kullanma | Token, test script'inde environment variable'ına kaydedilir | Worker fixture (API) / `storageState` (UI) |
+| Assertion'lar | Chai (`pm.expect`) | Playwright `expect` (UI'da otomatik retry eder) |
 | Nasıl saklanır | JSON collection + environment | Repo'da versiyonlanan `.js`/`.ts` dosyaları |
 | CI | `newman run ...` | `playwright test` |
 | Tarayıcı/UI | ✗ | ✓ (öne çıkan özelliği) |

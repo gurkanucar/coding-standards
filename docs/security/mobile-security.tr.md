@@ -3,7 +3,7 @@
 [🇬🇧 English](mobile-security.md) | 🇹🇷 Türkçe
 
 Bu doküman Flutter uygulamalarının en sık yayına çıktığı hataları anlatır: binary içindeki secret'lar, düz
-depolamadaki token'lar, log'a sızan veri, doğrulanmamış deep link'ler, cleartext trafik, kırılgan certificate
+storage'daki token'lar, log'a sızan veri, doğrulanmamış deep link'ler, cleartext trafik, kırılgan certificate
 pinning, root/jailbreak tespitine güvenmek, korumasız hassas ekranlar, sadece istemcide yapılan iş kontrolleri ve
 gevşek WebView'lar. Hepsinin arkasındaki kural aynıdır: **uygulama, saldırganın sahip olduğu bir cihazda çalışır.**
 APK/IPA içindeki her şey okunabilir, Dart'taki her kontrol yamanabilir ya da atlanabilir ve her istek farklı
@@ -11,10 +11,10 @@ değerlerle tekrar gönderilebilir. Uygulama bir kolaylık katmanıdır; güvenl
 
 ## Hızlı kontrol listesi
 
-- [ ] Uygulamada özel API key, imzalama anahtarı veya DB bilgisi yok; `--dart-define` ve obfuscation bunları gizlemez.
+- [ ] Uygulamada özel API key, signing key veya DB bilgisi yok; `--dart-define` ve obfuscation bunları gizlemez.
 - [ ] Token'lar ve diğer secret'lar `flutter_secure_storage`'a yazılır; asla `SharedPreferences`, Hive box veya dosyaya değil.
 - [ ] Fiyat, rol, premium durumu ve limitlere sunucu karar verir ve sunucu uygular; satın almalar orada doğrulanır.
-- [ ] Release build'ler token, istek gövdesi veya kişisel veri loglamaz; crash raporları temizlenir.
+- [ ] Release build'ler token, request body veya kişisel veri loglamaz; crash raporları temizlenir.
 - [ ] Deep link'ler doğrulanmış App Links / Universal Links kullanır; her link parametresi kullanıcı girdisi gibi doğrulanır.
 - [ ] Cleartext HTTP kapalıdır; `true` dönen bir `badCertificateCallback` yoktur.
 - [ ] Certificate pinning sadece gerekçesi olan yerde, yedek pin ve rotasyon planıyla yapılır.
@@ -67,12 +67,12 @@ yüklemesinden önce release APK üzerinde `strings` çalıştırın.
 
 ## Token'ların secure storage yerine SharedPreferences'ta tutulması
 
-**Hata:** Access ve refresh token'lar, PIN'ler veya şifreleme anahtarları en kolay key-value deposu olduğu için
+**Hata:** Access ve refresh token'lar, PIN'ler veya şifreleme key'leri en kolay key-value storage'ı olduğu için
 `SharedPreferences` (ya da şifresiz bir Hive box / düz dosya) ile saklanır.
 
 **Neden tehlikeli:** `SharedPreferences` Android'de düz bir XML dosyası, iOS'ta bir plist'tir. Root'lu veya
 jailbreak'li bir cihazda, cihaz yedeği üzerinden ya da kaybolan bir telefonda adli bir araçla dosya okunabilir ve
-refresh token şifre olmadan uzun ömürlü bir oturum verir. Keychain ve Android Keystore destekli depolama anahtar
+refresh token şifre olmadan uzun ömürlü bir session verir. Keychain ve Android Keystore destekli storage, key
 materyalini uygulamanın düz dosyalarının dışında tutar.
 
 ```dart
@@ -87,9 +87,9 @@ const storage = FlutterSecureStorage();
 await storage.write(key: 'refresh_token', value: tokens.refreshToken);
 ```
 
-`SharedPreferences` hassas olmayan ayarlar (tema, dil, onboarding görüldü) için kalır. Cihaz depolaması hiçbir zaman
+`SharedPreferences` hassas olmayan ayarlar (tema, dil, onboarding görüldü) için kalır. Cihaz storage'ı hiçbir zaman
 kusursuz olmadığından logout'ta token'ları silin ve backend'in refresh token'ları iptal edebilmesini sağlayın. Kurulum,
-platform seçenekleri ve oturum controller kalıbı [secure-storage](../mobile/flutter/secure-storage.tr.md)'da; token
+platform seçenekleri ve session controller kalıbı [secure-storage](../mobile/flutter/secure-storage.tr.md)'da; token
 ömrü ve rotasyonu [authentication-and-sessions](authentication-and-sessions.tr.md)'da anlatılır.
 
 **Nasıl yakalanır:** `token`, `password`, `pin`, `secret` kelimelerinin yanında `SharedPreferences` /
@@ -102,7 +102,7 @@ yerel bir `isPremium` bayrağıyla açar ya da kendi hesapladığı fiyatı/indi
 güvenir.
 
 **Neden tehlikeli:** Saldırganın sizin arayüzünüze ihtiyacı yoktur. API'yi değiştirilmiş değerlerle doğrudan
-çağırabilir, Dart'taki kontrolü yamayabilir ya da yerelde önbelleklenen bayrağı düzenleyebilir. İstekteki fiyat alanı
+çağırabilir, Dart'taki kontrolü yamayabilir ya da yerelde cache'lenen bayrağı düzenleyebilir. İstekteki fiyat alanı
 "0.01 öde"ye, rol alanı "admin"e dönüşür; gizli bir buton hâlâ çalışan bir endpoint'tir.
 
 ```dart
@@ -140,18 +140,18 @@ Uygulama içi satın almalar da aynı kurala uyar: mağaza makbuzunu / purchase 
 veya Google ile doğrulayın ve hakkı (entitlement) sunucuda saklayın. Arayüzü role göre gizlemek UX için uygundur;
 yeter ki her endpoint yetkiyi tekrar kontrol etsin (bkz. [api-vulnerabilities](api-vulnerabilities.tr.md)).
 
-**Nasıl yakalanır:** Her istek gövdesi için "kullanıcı farklı bir değer gönderirse ne olur?" diye sorun. Mobil
+**Nasıl yakalanır:** Her request body için "kullanıcı farklı bir değer gönderirse ne olur?" diye sorun. Mobil
 istekteki `price`, `total`, `role`, `isPremium`, `userId`, `discount` gibi alanlar alarm işaretidir. API'yi
 uygulamadan değil, curl/Postman ile test edin.
 
 ## Log'larda ve crash raporlarında hassas veri
 
-**Hata:** Header ve gövdeleriyle istek/cevap loglama release build'lerde açık kalır ya da `print` / `debugPrint`
+**Hata:** Header ve body'leriyle request/response loglama release build'lerde açık kalır ya da `print` / `debugPrint`
 çağrıları token, OTP ve kişisel veri yazar; crash raporları da aynı veriyi ekler.
 
 **Neden tehlikeli:** Android'de logcat başka araçlarla (ADB, bağlı bir bilgisayar, log erişimi olan eski cihazlar)
 okunabilir; iOS'ta konsolu cihazı ve bir Mac'i olan herkes görür. Crash raporlama servisleri veriyi aylarca saklar ve
-birçok kişiye erişim verir. Loglanan tek bir `Authorization` header'ı çalışan bir oturumdur.
+birçok kişiye erişim verir. Loglanan tek bir `Authorization` header'ı çalışan bir session'dır.
 
 ```dart
 // ❌ logs every header (Authorization included) and every body, in every build
@@ -280,7 +280,7 @@ açmaktır. Geliştirme sunucusu HTTP gerektiriyorsa sadece o host'a, sadece deb
 gerçek bir sertifika kullanın.
 
 **Nasıl yakalanır:** `badCertificateCallback`, `usesCleartextTraffic`, `cleartextTrafficPermitted="true"`,
-`NSAllowsArbitraryLoads` ve `http://` base URL'lerini arayın. Birleştirilmiş release `AndroidManifest.xml` ve
+`NSAllowsArbitraryLoads` ve `http://` base URL'lerini arayın. Merge edilmiş release `AndroidManifest.xml` ve
 `Info.plist` dosyalarını inceleyin.
 
 ## Yanlış yapılan certificate pinning
@@ -346,7 +346,7 @@ await api.post('/rewards/claim', data: {'attestation': attestation});
 ```
 
 Root/jailbreak kontrolü bir girdi olarak kabul edilebilir (uyarı göstermek, ek adım eklemek, sinyal raporlamak);
-güvenliğin ona bağlı olduğu bir kapı olarak değil. Gerçek kontroller sunucudadır: yetkilendirme, rate limit, sunucuda
+güvenliğin ona bağlı olduğu bir kapı olarak değil. Gerçek kontroller sunucudadır: authorization, rate limit, sunucuda
 doğrulanan satın almalar ve backend'de doğrulanan attestation.
 
 **Nasıl yakalanır:** Uygulamadaki her kontrol için "bu kontrol kaldırılırsa sunucuda ne olur?" diye sorun. Cevap
@@ -387,20 +387,20 @@ void dispose() {
 }
 ```
 
-Bu çıtayı yükseltir ama DRM değildir; başka bir kamera yine çalışır. En hassas ekranlarda bunu yeniden kimlik
-doğrulamayla birleştirin (bkz. [local-auth](../mobile/flutter/local-auth.tr.md)). Tam kurulum
+Bu çıtayı yükseltir ama DRM değildir; başka bir kamera yine çalışır. En hassas ekranlarda bunu yeniden
+authentication ile birleştirin (bkz. [local-auth](../mobile/flutter/local-auth.tr.md)). Tam kurulum
 [screen-protector](../mobile/flutter/screen-protector.tr.md)'da anlatılır.
 
 **Nasıl yakalanır:** Tasarım review'unda hassas ekranların bir listesini tutun ve her birini iki platformda ekran
 görüntüsü, ekran kaydı ve uygulama değiştirici ile test edin.
 
-## Yanlış yapılandırılmış WebView
+## Yanlış konfigüre edilmiş WebView
 
 **Hata:** JavaScript'i açık bir WebView rastgele URL'leri (deep link'lerden, push payload'larından veya API
 verisinden) yükler ve token okuyabilen ya da native işlem tetikleyebilen bir JavaScript kanalı açar.
 
 **Neden tehlikeli:** WebView'a düşen her sayfa, bir redirect ile veya kendi içeriğinizdeki bir link ile ulaşılan
-sayfa dahil, köprüyü çağırabilir. Köprü oturum token'ını dönüyor veya native özellik açıyorsa düşmanca bir sayfa
+sayfa dahil, köprüyü çağırabilir. Köprü session token'ını dönüyor veya native özellik açıyorsa düşmanca bir sayfa
 uygulamanızla aynı güce sahip olur. WebView sizin uygulamanız gibi göründüğü için phishing de inandırıcı olur.
 
 ```dart

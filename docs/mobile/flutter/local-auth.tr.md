@@ -1,4 +1,4 @@
-# local_auth ile Biyometrik Kimlik Doğrulama
+# local_auth ile Biyometrik Doğrulama
 
 [🇬🇧 English](local-auth.md) | 🇹🇷 Türkçe
 
@@ -11,7 +11,7 @@ Uygulamalar parmak izi / yüz / cihaz kimlik bilgisi (PIN, desen, şifre) ile do
 
 > `local_auth` sadece "cihazın sahibi burada" sorusunu cevaplar. Tek başına bir login **değildir**. Daha önce
 > saklanmış bir token'ın kilidini açmak için kullanılır (ör. `flutter_secure_storage` içinde, bkz.
-> [Güvenli Depolama](secure-storage.tr.md)).
+> [Secure Storage](secure-storage.tr.md)).
 
 ## Adımlar
 
@@ -52,7 +52,7 @@ ve `values-night/styles.xml`:
 <string>Unlock the app with Face ID.</string>
 ```
 
-**macOS** — `macos/Runner/Info.plist`, aynı anahtar (Touch ID metni).
+**macOS** — `macos/Runner/Info.plist`, aynı key (Touch ID metni).
 
 **Windows** — bir şey gerekmez. Windows Hello kullanılır; orada `biometricOnly: true` desteklenmez.
 

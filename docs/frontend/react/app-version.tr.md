@@ -14,7 +14,7 @@ define: {
 }
 ```
 
-Uygulama kodundan `package.json` import edilmez: bu, bağımlılık listeleri ve script'ler dahil manifest'in tamamını client bundle'ına ekler. Sadece arayüzün ihtiyaç duyduğu alan açılır.
+Uygulama kodundan `package.json` import edilmez: bu, dependency listeleri ve script'ler dahil manifest'in tamamını client bundle'ına ekler. Sadece arayüzün ihtiyaç duyduğu alan açılır.
 
 Sabitin tipi `src/vite-env.d.ts` içinde tanımlanır:
 

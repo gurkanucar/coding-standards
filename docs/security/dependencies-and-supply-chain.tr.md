@@ -1,14 +1,14 @@
-# Bağımlılıklar ve Tedarik Zinciri
+# Dependency'ler ve Supply Chain
 
 [🇬🇧 English](dependencies-and-supply-chain.md) | 🇹🇷 Türkçe
 
-Production'da çalışan kodun büyük kısmını başkaları yazdı: npm ve pnpm paketleri, Go modülleri, Maven ve Gradle artifact'leri, pub paketleri, GitHub Actions ve Docker base image'ları. Hepsi kendi kodumuzla aynı yetkiyle çalışır; bir kısmı da kurulum sırasında veya CI'da, yani secret'ların olduğu yerde çalışır. Bu doküman, gerçek projelerin en sık yaptığı tedarik zinciri hatalarını ve bunların code review'da ve CI'da nasıl yakalanacağını anlatır. Kullandığımız her stack için geçerlidir: TypeScript (npm/pnpm), Go modülleri, Java (Maven/Gradle) ve Flutter (pub).
+Production'da çalışan kodun büyük kısmını başkaları yazdı: npm ve pnpm paketleri, Go modülleri, Maven ve Gradle artifact'leri, pub paketleri, GitHub Actions ve Docker base image'ları. Hepsi kendi kodumuzla aynı yetkiyle çalışır; bir kısmı da kurulum sırasında veya CI'da, yani secret'ların olduğu yerde çalışır. Bu doküman, gerçek projelerin en sık yaptığı supply chain hatalarını ve bunların code review'da ve CI'da nasıl yakalanacağını anlatır. Kullandığımız her stack için geçerlidir: TypeScript (npm/pnpm), Go modülleri, Java (Maven/Gradle) ve Flutter (pub).
 
 ## Hızlı kontrol listesi
 
 - [ ] Lockfile commit'lenir ve CI, paket yöneticisinin frozen/locked moduyla kurulum yapar.
-- [ ] Bağımlılıkların install script'leri varsayılan olarak engellenir; sadece incelenmiş paketlere izin verilir.
-- [ ] Her yeni bağımlılık eklenmeden önce kontrol edilir (isim, repository, maintainer'lar, aktivite).
+- [ ] Dependency'lerin install script'leri varsayılan olarak engellenir; sadece incelenmiş paketlere izin verilir.
+- [ ] Her yeni dependency eklenmeden önce kontrol edilir (isim, repository, maintainer'lar, aktivite).
 - [ ] Dependabot veya Renovate, Actions ve Docker dahil her ekosistem için düzenli güncelleme PR'ı açar.
 - [ ] Audit CI'da çalışır; bulgular değerlendirilir ve her istisnanın bir gerekçesi ve bitiş tarihi olur.
 - [ ] Üçüncü taraf GitHub Actions tam commit SHA'sına sabitlenir ve `GITHUB_TOKEN` yetkileri minimumdur.
@@ -21,7 +21,7 @@ Production'da çalışan kodun büyük kısmını başkaları yazdı: npm ve pnp
 
 **Hata:** Lockfile `.gitignore`'da ya da CI, lockfile'ı yeniden yazabilen düz bir `npm install` / `pnpm install` çalıştırıyor; yani her build versiyonları yeniden çözümlüyor.
 
-**Neden tehlikeli:** Kilitli ve hash'li bir bağımlılık ağacı yoksa build, registry o gün ne veriyorsa onu alır. Bir maintainer hesabı ele geçirilip zararlı bir patch sürümü yayımlanırsa kilitsiz her build onu otomatik kurar; deploy secret'larına sahip CI job'ları da dahil. Build'ler tekrarlanabilir olmaktan çıkar: test ettiğiniz image ile yayına aldığınız image aynı değildir.
+**Neden tehlikeli:** Kilitli ve hash'li bir dependency ağacı yoksa build, registry o gün ne veriyorsa onu alır. Bir maintainer hesabı ele geçirilip zararlı bir patch sürümü yayımlanırsa kilitsiz her build onu otomatik kurar; deploy secret'larına sahip CI job'ları da dahil. Build'ler tekrarlanabilir olmaktan çıkar: test ettiğiniz image ile yayına aldığınız image aynı değildir.
 
 ```yaml
 # ❌ .github/workflows/ci.yml: lockfile may be ignored or rewritten
@@ -48,13 +48,13 @@ Her ekosistem için aynı kural:
 
 **Nasıl yakalanır:** Lockfile eksik veya güncel değilse CI fail olmalıdır. Sadece `package.json`, `go.mod` veya `pubspec.yaml` değiştirip ilgili lockfile değişikliğini içermeyen PR'lar incelenir.
 
-## 2. Bağımlılıkların install script'lerini kontrolsüz çalıştırmak
+## 2. Dependency'lerin install script'lerini kontrolsüz çalıştırmak
 
 **Hata:** Ağaçtaki herhangi bir paket, her geliştirici makinesinde ve CI runner'ında `preinstall` / `install` / `postinstall` script'i çalıştırabiliyor.
 
-**Neden tehlikeli:** Install script'leri zararlı paketlerin en sık kullandığı yoldur: sizin kodunuzdan önce çalışırlar; dosya sistemine, environment variable'lara (`NPM_TOKEN`, cloud anahtarları) ve ağa erişirler. Tek bir ele geçirilmiş dolaylı (transitive) bağımlılık yeterlidir.
+**Neden tehlikeli:** Install script'leri zararlı paketlerin en sık kullandığı yoldur: sizin kodunuzdan önce çalışırlar; dosya sistemine, environment variable'lara (`NPM_TOKEN`, cloud key'leri) ve ağa erişirler. Tek bir ele geçirilmiş transitive dependency yeterlidir.
 
-pnpm (v10 ve sonrası), onaylanmadıkça bağımlılıkların build script'lerini çalıştırmaz. Bu repo `pnpm-workspace.yaml` içinde sadece `esbuild`'e izin verir:
+pnpm (v10 ve sonrası), onaylanmadıkça dependency'lerin build script'lerini çalıştırmaz. Bu repo `pnpm-workspace.yaml` içinde sadece `esbuild`'e izin verir:
 
 ```yaml
 # ❌ pnpm-workspace.yaml: approving everything brings back the old behaviour
@@ -88,13 +88,13 @@ Eski pnpm versiyonları aynı amaçla `onlyBuiltDependencies: [esbuild]` kullan�
 "devDependencies": { "cross-env": "^7.0.3" }
 ```
 
-Bağımlılık eklemeden önce kontrol edin: tam isim, bağlı kaynak repository, maintainer'ların kim olduğu, paketin ne zamandır var olduğu, son aktivite ve işi standart kütüphanenin veya mevcut bir bağımlılığın zaten yapıp yapmadığı. pnpm'in `minimumReleaseAge` ayarı (Renovate'te de aynı seçenek var) birkaç dakika önce yayımlanmış versiyonları reddeder; bu da topluluğa ele geçirilmiş bir sürümü fark etmesi için zaman tanır.
+Dependency eklemeden önce kontrol edin: tam isim, bağlı kaynak repository, maintainer'ların kim olduğu, paketin ne zamandır var olduğu, son aktivite ve işi standart kütüphanenin veya mevcut bir dependency'nin zaten yapıp yapmadığı. pnpm'in `minimumReleaseAge` ayarı (Renovate'te de aynı seçenek var) birkaç dakika önce yayımlanmış versiyonları reddeder; bu da topluluğa ele geçirilmiş bir sürümü fark etmesi için zaman tanır.
 
-**Nasıl yakalanır:** Her yeni doğrudan bağımlılık için PR açıklamasında tek satırlık bir gerekçe istenir. Reviewer sadece diff'e değil, registry sayfasına da (npmjs.com, pkg.go.dev, central.sonatype.com, pub.dev) bakar.
+**Nasıl yakalanır:** Her yeni doğrudan dependency için PR açıklamasında tek satırlık bir gerekçe istenir. Reviewer sadece diff'e değil, registry sayfasına da (npmjs.com, pkg.go.dev, central.sonatype.com, pub.dev) bakar.
 
-## 4. Bağımlılıkları hiç güncellememek
+## 4. Dependency'leri hiç güncellememek
 
-**Hata:** Bağımlılıklar sadece bir şey bozulduğunda güncelleniyor; Dependabot veya Renovate yok.
+**Hata:** Dependency'ler sadece bir şey bozulduğunda güncelleniyor; Dependabot veya Renovate yok.
 
 **Neden tehlikeli:** Bilinen açıklar birikir ve güncelleme mesafesi büyür; sonunda bir güvenlik düzeltmesi kimsenin vakit ayıramadığı bir major versiyon atlaması gerektirir. Aktif olarak istismar edilen bir açık duyurulduğunda hızlı yama yapılamaz, çünkü önünde on tane kırıcı güncelleme bekler.
 
@@ -131,7 +131,7 @@ updates:
       interval: weekly
 ```
 
-Daha fazla kontrol gerektiğinde (testleri geçen patch güncellemelerinin otomatik merge'ü, zamanlama, `minimumReleaseAge`) Renovate iyi bir alternatiftir. İkisinden biri olur; hiçbirinin olmaması olmaz.
+Daha fazla kontrol gerektiğinde (testleri geçen patch güncellemelerinin otomatik merge'ü, schedule, `minimumReleaseAge`) Renovate iyi bir alternatiftir. İkisinden biri olur; hiçbirinin olmaması olmaz.
 
 **Nasıl yakalanır:** Repo'da `.github/dependabot.yml` veya bir Renovate config'i olduğu kontrol edilir. Birkaç haftadan eski güncelleme PR'ları sürecin işlemediğini gösterir.
 
@@ -164,7 +164,7 @@ ignoreUntil = 2027-03-01
 reason = "Only used by the build-time image optimizer; not reachable at runtime"
 ```
 
-Java için bağımlılık ağacını OWASP Dependency-Check (Maven ve Gradle plugin'leri) veya `osv-scanner` tarar; container image'lar için Trivy (`trivy image`) kullanılır.
+Java için dependency ağacını OWASP Dependency-Check (Maven ve Gradle plugin'leri) veya `osv-scanner` tarar; container image'lar için Trivy (`trivy image`) kullanılır.
 
 **Nasıl yakalanır:** Audit job'larında `continue-on-error` olmaz. Her ignore kaydının bir gerekçesi ve bitiş tarihi vardır ve review'dan geçer.
 
@@ -261,7 +261,7 @@ Docker Official Images, doğrulanmış yayıncılar veya distroless image'lar te
 
 ## 9. Kod ve snippet'leri incelemeden kopyalamak
 
-**Hata:** Bir blogdan, Stack Overflow'dan, bir gist'ten veya AI asistanından gelen kod olduğu gibi yapıştırılıyor; kapatılmış TLS kontrolleri, zayıf kriptografi veya gerçek gibi görünen bir anahtar dahil.
+**Hata:** Bir blogdan, Stack Overflow'dan, bir gist'ten veya AI asistanından gelen kod olduğu gibi yapıştırılıyor; kapatılmış TLS kontrolleri, zayıf kriptografi veya gerçek gibi görünen bir key dahil.
 
 **Neden tehlikeli:** Snippet'ler güvenli olmak için değil, "çalışsın" diye yazılır. Sık görülen örnekler: kapatılmış sertifika doğrulaması, token üretmek için `math/rand`, string birleştirerek kurulan SQL ve koda gömülü kimlik bilgileri. Merge edildikten sonra snippet, review'dan geçmiş ekip kodu gibi görünür.
 
@@ -277,7 +277,7 @@ client := &http.Client{Transport: &http.Transport{
 client := &http.Client{Timeout: 10 * time.Second}
 ```
 
-**Nasıl yakalanır:** Statik analiz (`gosec`, Semgrep, Find Security Bugs ile SpotBugs, ESLint güvenlik kuralları) bu kalıpların çoğunu işaretler; `gitleaks` yapıştırılmış secret'ları yakalar ([Secret'lar ve Yapılandırma](secrets-and-configuration.tr.md) dokümanına bakın). Önemsiz olmayan kopyalanmış kodun kaynağı bir yorum satırında belirtilir; böylece lisansı ve kökeni kontrol edilebilir.
+**Nasıl yakalanır:** Statik analiz (`gosec`, Semgrep, Find Security Bugs ile SpotBugs, ESLint güvenlik kuralları) bu kalıpların çoğunu işaretler; `gitleaks` yapıştırılmış secret'ları yakalar ([Secret'lar ve Konfigürasyon](secrets-and-configuration.tr.md) dokümanına bakın). Önemsiz olmayan kopyalanmış kodun kaynağı bir yorum satırında belirtilir; böylece lisansı ve kökeni kontrol edilebilir.
 
 ## 10. Terk edilmiş paketlere bağımlı kalmak
 
@@ -297,7 +297,7 @@ const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
 
 Takip edilecek sinyaller: kurulumdaki deprecation uyarıları, `pnpm outdated`, `go list -m -u all` (deprecated modülleri gösterir), `dart pub outdated` (discontinued paketleri gösterir), arşivlenmiş bir repository ve düşük bir OpenSSF Scorecard puanı. Standart kütüphane veya bakımı iyi yapılan bir alternatif tercih edilir.
 
-**Nasıl yakalanır:** CI çıktısındaki deprecation uyarıları incelenir; üç ayda bir, son birkaç yılda hiç release çıkmamış doğrudan bağımlılıklar listelenir ve her biri için değiştirme, fork'lama veya kabul etme kararı verilir.
+**Nasıl yakalanır:** CI çıktısındaki deprecation uyarıları incelenir; üç ayda bir, son birkaç yılda hiç release çıkmamış doğrudan dependency'ler listelenir ve her biri için değiştirme, fork'lama veya kabul etme kararı verilir.
 
 ## Kaynaklar
 

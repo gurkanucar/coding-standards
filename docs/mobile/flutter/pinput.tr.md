@@ -121,7 +121,7 @@ LegacyMaterialScope(
 ### 5. SMS autofill
 
 - **iOS / web**: otomatiktir. Varsayılan `autofillHints` değeri `oneTimeCode`'dur; iOS kodu klavyenin üstünde önerir.
-- **Android**: pinput 6'da hazır bir retriever yoktur. Paketin `SmsRetriever` arayüzü örneğin
+- **Android**: pinput 6'da hazır bir retriever yoktur. Package'ın `SmsRetriever` interface'i örneğin
   [`smart_auth`](https://pub.dev/packages/smart_auth) (SMS Retriever / User Consent API) ile implement edilir ve
   `smsRetriever:` parametresine verilir. Retriever API için SMS uygulamanın hash'ini içermelidir.
 
@@ -133,6 +133,6 @@ bir widget test'iyle kapsanır.
 
 ## Notlar
 
-- Widget test'leri: autofocus'lu alanın imleci sonsuza kadar yanıp söner, bu yüzden `pumpAndSettle()` zaman aşımına
+- Widget test'leri: autofocus'lu alanın imleci sonsuza kadar yanıp söner, bu yüzden `pumpAndSettle()` timeout'a
   uğrar. Bunun yerine `pump(const Duration(milliseconds: 500))` kullanılır.
 - Gerçek OTP'ler asla istemcide kontrol edilmez. Yukarıdaki örnek sadece gösterim amacıyla yerel karşılaştırma yapar.

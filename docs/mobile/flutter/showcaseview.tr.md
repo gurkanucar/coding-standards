@@ -95,7 +95,7 @@ gösterebilir.
 
 ## Bir kez gösterme
 
-`onFinish` / `onDismiss` tetiklendiğinde bir flag saklanır (örneğin [Hive ile Yerel Depolama](hive.tr.md) ile) ve
+`onFinish` / `onDismiss` tetiklendiğinde bir flag saklanır (örneğin [Hive CE ile Key-Value Storage](hive.tr.md) ile) ve
 `startShowCase` sadece flag yoksa çağrılır. Sonradan yeni adımlar eklendiğinde key içindeki versiyon numarası
 artırılır.
 

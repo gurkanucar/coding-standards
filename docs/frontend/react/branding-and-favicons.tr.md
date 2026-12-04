@@ -6,7 +6,7 @@ Projeler, başlangıç şablonundaki framework kimliğini ürüne ait markayla d
 
 ## Marka varlıkları
 
-Kullanıcıya açık marka dosyaları `public/` altında durur; çünkü Vite bu dizini dosya adlarını değiştirmeden production build'inin köküne kopyalar:
+Kullanıcıya açık marka dosyaları `public/` altında durur; çünkü Vite bu klasörü dosya adlarını değiştirmeden production build'inin köküne kopyalar:
 
 ```text
 public/
@@ -37,7 +37,7 @@ Vite, development ve build sırasında HTML içindeki `%VITE_APP_NAME%` değerin
 <title>%VITE_APP_NAME% — Production-Ready Foundation</title>
 ```
 
-React uygulaması aynı değişkeni tipli ortam katmanı üzerinden okur (bkz. [Ortam Yapılandırması](environment-configuration.tr.md)). Böylece tarayıcı başlığı, erişilebilir ana sayfa linkinin etiketi ve runtime'daki ürün adı tutarlı kalır. Theme provider da, sadece işletim sisteminin tercihini izlemek yerine, kullanıcı uygulamanın renk modunu değiştirdiğinde `theme-color` metadata'sını günceller.
+React uygulaması aynı değişkeni tipli environment katmanı üzerinden okur (bkz. [Environment Konfigürasyonu](environment-configuration.tr.md)). Böylece tarayıcı başlığı, erişilebilir ana sayfa linkinin etiketi ve runtime'daki ürün adı tutarlı kalır. Theme provider da, sadece işletim sisteminin tercihini izlemek yerine, kullanıcı uygulamanın renk modunu değiştirdiğinde `theme-color` metadata'sını günceller.
 
 ## Neden birden fazla ikon formatı var?
 
@@ -69,7 +69,7 @@ magick public/icon-512.png \
 
 ## Web app manifest
 
-`site.webmanifest`; uzun adı, kısa adı, açıklamayı, açılış yolunu, görüntüleme modunu, marka renklerini ve kurulum ikonlarını tanımlar. `public/` içindeki dosyalar Vite ortam placeholder'ları için işlenmez; bu yüzden ürün adı değiştiğinde manifest'teki marka bilgileri doğrudan güncellenmelidir.
+`site.webmanifest`; uzun adı, kısa adı, açıklamayı, açılış yolunu, görüntüleme modunu, marka renklerini ve kurulum ikonlarını tanımlar. `public/` içindeki dosyalar Vite environment placeholder'ları için işlenmez; bu yüzden ürün adı değiştiğinde manifest'teki marka bilgileri doğrudan güncellenmelidir.
 
 ## Sosyal önizlemeler ve production URL'leri
 

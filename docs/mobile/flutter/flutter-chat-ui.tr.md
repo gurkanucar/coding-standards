@@ -19,7 +19,7 @@ Uygulamalar backend'den bağımsız bir sohbet arayüzü (mesaj listesi, compose
 flutter pub add flutter_chat_ui flutter_chat_core
 ```
 Ağdan gelen görseller (avatarlar, görsel mesajları) ana Android manifest'inde `INTERNET` permission'ını ve iki macOS
-entitlements dosyasında da `com.apple.security.network.client` anahtarını gerektirir.
+entitlements dosyasında da `com.apple.security.network.client` key'ini gerektirir.
 
 ### 2. Controller ve modeller
 ```dart
@@ -110,7 +110,7 @@ widget testiyle kapsanır.
 | `DefaultChatTheme`, `ChatL10n` | `ChatTheme`, builder'lar |
 
 ## Notlar
-- Sayfalama: `chatAnimatedListBuilder` içinde `ChatAnimatedList(onEndReached: loadOlder)`.
+- Pagination: `chatAnimatedListBuilder` içinde `ChatAnimatedList(onEndReached: loadOlder)`.
 - Zamanlar UTC olarak saklanır; `timeFormat` onları yerel saatle biçimlendirir.
 - Widget testleri: yazıyor göstergesi sonsuza kadar animasyon yapar → `pumpAndSettle()` değil `pump(duration)`
   kullanılır.

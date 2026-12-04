@@ -9,7 +9,7 @@ Bu doküman, güvenilmeyen girdi bir sınırdan geçmeden bir yorumlayıcıya ve
 - [ ] Her SQL değeri bir bind parametresidir (`$1`, `?`, `:name`); hiçbir sorgu `+`, `fmt.Sprintf` veya template literal ile kurulmaz.
 - [ ] Parametre olamayan tanımlayıcılar (sıralama kolonu, yön, tablo) sunucudaki bir izin listesinden seçilir.
 - [ ] Her request body'si, query ve path parametresi sunucuda bir şemayla doğrulanır; istemci doğrulaması sadece UX içindir.
-- [ ] Dosya yolları kullanıcı girdisinden kurulmaz; dosyalara ID ile erişilir ve çözülen her yolun base dizinin içinde kaldığı kontrol edilir.
+- [ ] Dosya yolları kullanıcı girdisinden kurulmaz; dosyalara ID ile erişilir ve çözülen her yolun base klasörün içinde kaldığı kontrol edilir.
 - [ ] Upload'ların boyut sınırı, içeriğe göre tip kontrolü ve sunucuda üretilmiş rastgele bir adı vardır; uygulamanın dışında saklanır ve sunulur.
 - [ ] Shell çağrılmaz; harici programlar argüman dizisiyle ve kullanıcı kontrolünde flag olmadan başlatılır.
 - [ ] Sorgu filtreleri sadece primitif değer kabul eder; operatör taşıyabilecek nesne kabul etmez.
@@ -124,9 +124,9 @@ Go'da request struct'larında `go-playground/validator`, Spring'de DTO'larda Bea
 
 ## 4. Dosya indirme ve yüklemede path traversal
 
-**Hata:** Request'ten gelen bir dosya adı veya yol bir base dizine eklenir ve açılır.
+**Hata:** Request'ten gelen bir dosya adı veya yol bir base klasöre eklenir ve açılır.
 
-**Neden tehlikeli:** `../` gibi diziler (ve encode edilmiş halleri) hedeflenen dizinin dışına çıkar. Saldırgan konfigürasyon dosyalarını, `.env`'i, private key'leri veya başka kiracıların dosyalarını okur; upload'da ise çalıştırılacağı veya önemli bir şeyin üzerine yazacağı bir yere dosya yazar.
+**Neden tehlikeli:** `../` gibi diziler (ve encode edilmiş halleri) hedeflenen klasörün dışına çıkar. Saldırgan konfigürasyon dosyalarını, `.env`'i, private key'leri veya başka tenant'ların dosyalarını okur; upload'da ise çalıştırılacağı veya önemli bir şeyin üzerine yazacağı bir yere dosya yazar.
 
 ```java
 // ❌ Spring: the request decides which file is read
@@ -156,7 +156,7 @@ public ResponseEntity<Resource> download(@PathVariable UUID id, @AuthenticationP
 }
 ```
 
-Go 1.24 ve sonrasında `os.OpenRoot`, symlink'ler dahil dışındaki hiçbir şeyi açmayan bir dizin handle'ı verir. Bütün dillerde en iyi çözüm kullanıcı girdisini hiç yol olarak kullanmamaktır: dosyalar üretilmiş bir key (UUID) altında saklanır, orijinal ad sadece metadata olarak tutulur.
+Go 1.24 ve sonrasında `os.OpenRoot`, symlink'ler dahil dışındaki hiçbir şeyi açmayan bir klasör handle'ı verir. Bütün dillerde en iyi çözüm kullanıcı girdisini hiç yol olarak kullanmamaktır: dosyalar üretilmiş bir key (UUID) altında saklanır, orijinal ad sadece metadata olarak tutulur.
 
 **Nasıl yakalanır:** `gosec` G304 ve Semgrep, kirli yollarla yapılan dosya erişimlerini işaretler. Argümanı request'ten gelen her `Paths.get`, `filepath.Join`, `path.join` ve `fs.readFile` gözden geçirilir.
 
@@ -164,7 +164,7 @@ Go 1.24 ve sonrasında `os.OpenRoot`, symlink'ler dahil dışındaki hiçbir şe
 
 **Hata:** Upload tipi dosya uzantısına veya istemcinin `Content-Type`'ına göre belirlenir, orijinal dosya adı korunur, boyut sınırı yoktur; dosyalar web root altında saklanır ya da uygulamanın domain'inden inline sunulur.
 
-**Neden tehlikeli:** Aslında HTML veya script içeren SVG olan bir "resim", sizin domain'inizden sunulduğunda kullanıcılarınızın tarayıcısında onların oturumuyla çalışır (stored XSS). Sunucunun çalıştırdığı bir dizine konan dosya uzaktan kod çalıştırmaya dönüşür. Çok büyük dosyalar veya decompression bomb'lar diski doldurur ya da belleği tüketir.
+**Neden tehlikeli:** Aslında HTML veya script içeren SVG olan bir "resim", sizin domain'inizden sunulduğunda kullanıcılarınızın tarayıcısında onların session'ıyla çalışır (stored XSS). Sunucunun çalıştırdığı bir klasöre konan dosya uzaktan kod çalıştırmaya dönüşür. Çok büyük dosyalar veya decompression bomb'lar diski doldurur ya da belleği tüketir.
 
 ```ts
 // ❌ trusts the extension, keeps the user's name, writes into the public folder

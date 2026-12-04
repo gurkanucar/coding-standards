@@ -14,7 +14,7 @@ Bu doküman, sistemin parçaları arasında işlerin ve event'lerin asenkron ola
 
 ## Varsayılan seçim ve nedeni
 
-**Broker'sız başlanır.** Küçük projelerin çoğu sadece birkaç arka plan işine ihtiyaç duyar: mail göndermek, PDF üretmek, webhook çağırmak. Ana veritabanındaki bir tablo ([PostgreSQL veya SQLite](database.tr.md)) bunu karşılar. İş, iş verisiyle aynı transaction içinde yazılır; böylece hiçbir şey kaybolmaz ve geri alınan bir işlem için hiçbir şey gönderilmez. Worker'lar işleri `SELECT ... FOR UPDATE SKIP LOCKED` ile alır; böylece birden fazla worker aynı satırı almadan paralel çalışabilir.
+**Broker'sız başlanır.** Küçük projelerin çoğu sadece birkaç background job'a ihtiyaç duyar: mail göndermek, PDF üretmek, webhook çağırmak. Ana veritabanındaki bir tablo ([PostgreSQL veya SQLite](database.tr.md)) bunu karşılar. Job, iş verisiyle aynı transaction içinde yazılır; böylece hiçbir şey kaybolmaz ve geri alınan bir işlem için hiçbir şey gönderilmez. Worker'lar job'ları `SELECT ... FOR UPDATE SKIP LOCKED` ile alır; böylece birden fazla worker aynı satırı almadan paralel çalışabilir.
 
 ```sql
 -- Worker bekleyen işlerden bir grup alır
@@ -34,18 +34,18 @@ Proje tek ekibi, birkaç modülü ve artan sayıda asenkron akışı olan bir ü
 
 ### Broker yok: outbox + veritabanı tabanlı queue
 
-- **Ne zaman seçilir:** Küçük projeler, tek sunucu, birkaç tür arka plan işi, düşük mesaj hacmi.
-- **Uygun olduğunu gösteren sinyaller:** İşler saniyede değil, saatte binlerle ölçülür. Producer ve consumer aynı uygulamadadır.
+- **Ne zaman seçilir:** Küçük projeler, tek sunucu, birkaç tür background job, düşük mesaj hacmi.
+- **Uygun olduğunu gösteren sinyaller:** Job'lar saniyede değil, saatte binlerle ölçülür. Producer ve consumer aynı uygulamadadır.
 - **Trade-off'lar:** Hazır routing veya fan-out yoktur; retry, backoff ve dead-letter birkaç kolon (`attempts`, `available_at`, `last_error`) ve biraz koddur. Polling küçük bir gecikme (genelde bir iki saniye) ve veritabanına bir miktar yük ekler.
-- **SQLite notu:** SQLite'ta `SKIP LOCKED` yoktur. Tek worker process'iyle işler kısa bir yazma transaction'ı ile alınır (`UPDATE ... SET status = 'PROCESSING' ... RETURNING`); küçük hacimler için bu yeterlidir.
+- **SQLite notu:** SQLite'ta `SKIP LOCKED` yoktur. Tek worker process'iyle job'lar kısa bir yazma transaction'ı ile alınır (`UPDATE ... SET status = 'PROCESSING' ... RETURNING`); küçük hacimler için bu yeterlidir.
 - **İşletme maliyeti:** İşletilecek yeni bir şey yoktur. Veritabanı yedeği queue'yu da kapsar.
 
 ### RabbitMQ
 
-- **Ne zaman seçilir:** Orta projeler; birkaç modül veya servis birbirine komut ve event gönderir; işlerin birbiriyle yarışan consumer'lara dağıtılması gerekir.
-- **Uygun olduğunu gösteren sinyaller:** Tipe veya anahtara göre routing (exchange), mesaj bazında onay (ack), gecikmeli retry, dead-letter queue, öncelik veya aynı event'in birden fazla consumer'ı (her consumer'a bir queue) gerekir.
-- **Trade-off'lar:** Onaylanan mesaj silinir; geçmişin replay'i yoktur. Sıralama sadece tek consumer'lı tek bir queue içinde garantidir. Uzun queue'lar bir depolama stratejisi değil, sorun işaretidir.
-- **İşletme maliyeti:** Docker Compose'ta bir servis daha; kalıcılık için quorum queue kullanılır, queue derinliği ve onaylanmamış mesajlar management UI'dan izlenir, tanımlar yedeklenir.
+- **Ne zaman seçilir:** Orta projeler; birkaç modül veya servis birbirine komut ve event gönderir; job'ların birbiriyle yarışan consumer'lara dağıtılması gerekir.
+- **Uygun olduğunu gösteren sinyaller:** Tipe veya key'e göre routing (exchange), mesaj bazında onay (ack), gecikmeli retry, dead-letter queue, öncelik veya aynı event'in birden fazla consumer'ı (her consumer'a bir queue) gerekir.
+- **Trade-off'lar:** Onaylanan mesaj silinir; geçmişin replay'i yoktur. Sıralama sadece tek consumer'lı tek bir queue içinde garantidir. Uzun queue'lar bir storage stratejisi değil, sorun işaretidir.
+- **İşletme maliyeti:** Docker Compose'ta bir servis daha; durability için quorum queue kullanılır, queue derinliği ve onaylanmamış mesajlar management UI'dan izlenir, tanımlar yedeklenir.
 
 ### Kafka
 
@@ -62,7 +62,7 @@ Bunlar yukarıdaki kararlardan türetilmiş örnek senaryolardır, gerçek proje
 | --- | --- | --- | --- | --- |
 | Şirket içi izin talep aracı onay mailleri gönderir | Küçük | Tek VPS, 2 geliştirici, günde birkaç yüz mail | Outbox tablosu + `SKIP LOCKED` ile worker | Hacim düşük; broker fayda getirmeden işletme yükü ekler. |
 | SaaS faturalama uygulaması: fatura oluşunca PDF, mail ve muhasebe senkronu tetiklenir | Orta | Tek ekip, aynı event'in üç consumer'ı, retry gerekli | Outbox → RabbitMQ topic exchange, her consumer'a bir queue | Fan-out, consumer başına bağımsız retry ve dead-letter. |
-| Birden fazla worker'a dağıtılması gereken görsel işleme işleri | Orta | İş süreleri değişken, worker sayısı artıp azalır | Prefetch limitli RabbitMQ work queue | Adil dağıtım ve ack ile yarışan consumer'lar. |
+| Birden fazla worker'a dağıtılması gereken görsel işleme job'ları | Orta | Job süreleri değişken, worker sayısı artıp azalır | Prefetch limitli RabbitMQ work queue | Adil dağıtım ve ack ile yarışan consumer'lar. |
 | E-ticaret platformu: sipariş event'leri arama, öneri, analitik ve fraud ekiplerini besler | Büyük | Birden fazla ekip, yüksek event hacmi, zamanla yeni consumer'lar eklenir | Kafka (producer olarak outbox veya Debezium CDC) | Çok sayıda consumer, yeni consumer'lar için replay, kalıcı event geçmişi. |
 
 ## Bir sonraki seviyeye ne zaman geçilir
@@ -89,7 +89,7 @@ Geçiş yolu: önce event stream'leri için Kafka eklenir; task queue'lar hâlâ
 
 - Küçük bir projeye "ileride lazım olur" diye Kafka eklemek. Bugün hiçbir fayda sağlamadan en yüksek işletme maliyetini getirir.
 - Veritabanı transaction'ı içinden doğrudan broker'a publish etmek (dual write). Her zaman outbox üzerinden gidilir.
-- Idempotent olmayan consumer'lar. Her broker aynı mesajı birden fazla kez teslim edebilir; inbox tablosu veya doğal bir idempotency anahtarı kullanılır.
+- Idempotent olmayan consumer'lar. Her broker aynı mesajı birden fazla kez teslim edebilir; inbox tablosu veya doğal bir idempotency key'i kullanılır.
 - RabbitMQ'yu veritabanı gibi kullanmak: milyonlarca mesajı günlerce queue'da tutmak.
 - Mesaj bazında gecikme, öncelik ve retry gerektiren bir task queue için Kafka kullanmak.
 - Kafka partition key'ini sıralamayı düşünmeden seçmek (örneğin sipariş ID'sine göre sıralı kalması gereken event'ler için rastgele key).

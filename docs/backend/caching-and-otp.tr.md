@@ -2,7 +2,7 @@
 
 [🇬🇧 English](caching-and-otp.md) | 🇹🇷 Türkçe
 
-Bu doküman, veriyi nasıl cache'lediğimizi ve sadece kısa bir süre geçerli olan veriyi nasıl sakladığımızı anlatır: OTP kodları, tekrar gönderme bekleme süreleri (cooldown), rate-limit sayaçları ve dağıtık kilitler. Örnekler Spring Boot ve Redis ile yazılmıştır ama kurallar her stack için geçerlidir. Redis'e hiç ihtiyaç olup olmadığı ayrı bir karardır: PostgreSQL ile başlanır, Redis ancak bir ölçüm ya da net bir kısa ömürlü veri ihtiyacı gösterdiğinde eklenir (bkz. [cache-and-search](../architecture/technology-selection/cache-and-search.tr.md)). Dokümanın ikinci yarısı somut bir örnektir: aynı OTP primitifi bir kez veritabanı, bir kez Redis üzerinde kurulur.
+Bu doküman, veriyi nasıl cache'lediğimizi ve sadece kısa bir süre geçerli olan veriyi nasıl sakladığımızı anlatır: OTP kodları, tekrar gönderme bekleme süreleri (cooldown), rate-limit sayaçları ve distributed lock'lar. Örnekler Spring Boot ve Redis ile yazılmıştır ama kurallar her stack için geçerlidir. Redis'e hiç ihtiyaç olup olmadığı ayrı bir karardır: PostgreSQL ile başlanır, Redis ancak bir ölçüm ya da net bir kısa ömürlü veri ihtiyacı gösterdiğinde eklenir (bkz. [cache-and-search](../architecture/technology-selection/cache-and-search.tr.md)). Dokümanın ikinci yarısı somut bir örnektir: aynı OTP primitifi bir kez veritabanı, bir kez Redis üzerinde kurulur.
 
 ## Hızlı kontrol listesi
 
@@ -11,12 +11,12 @@ Bu doküman, veriyi nasıl cache'lediğimizi ve sadece kısa bir süre geçerli 
 - [ ] Cache'lenen veriyi değiştiren her yazma yolu cache'i de günceller ya da temizler.
 - [ ] Sıcak key'ler stampede'e karşı korunur; tek bir key devasa bir değer tutmaz.
 - [ ] Kısa ömürlü veri (OTP, cooldown, rate-limit sayacı) cleanup job yerine key TTL'i kullanır.
-- [ ] Instance'lar arası kilitler elle yazılmış `SETNX` ile değil, lease süresi olan Redisson ile alınır.
+- [ ] Instance'lar arası lock'lar elle yazılmış `SETNX` ile değil, lease süresi olan Redisson ile alınır.
 - [ ] OTP doğrulaması sadece IP başına değil, destination başına da rate-limit'lidir.
 
 ## 1. Neyi cache'leriz
 
-**Kural:** Sık okunan ve az değişen veri cache'lenir: referans veriler, yapılandırma, yetki setleri, ürün katalogları. Her cache'in açık bir TTL'i ve ilk satır kod yazılmadan önce kararlaştırılmış bir invalidation stratejisi vardır.
+**Kural:** Sık okunan ve az değişen veri cache'lenir: referans veriler, konfigürasyon, yetki setleri, ürün katalogları. Her cache'in açık bir TTL'i ve ilk satır kod yazılmadan önce kararlaştırılmış bir invalidation stratejisi vardır.
 
 **Neden:** Cache, doğrunun ikinci bir kopyasıdır. Veri ne kadar sık değişirse kopya o kadar sık yanlış olur ve onu doğru tutmak için o kadar çok kod gerekir. Her istekte değişen veri cache'e ait değildir.
 
@@ -54,7 +54,7 @@ public CategoryDto renameCategory(UUID tenantId, UUID categoryId, String name) {
 }
 ```
 
-> **Sahadan:** Bayat cache bug'ları neredeyse her zaman kimsenin hatırlamadığı ikinci bir yazma yolundan gelir: toplu import, bir admin ekranı, scheduled job ya da production'da elle yapılmış bir SQL düzeltmesi. Cache eklerken o veriyi yazan her yeri listeleyin ve hepsine eviction ekleyin. Elle yapılan SQL güncellemesi elle eviction (ya da kısa bir TTL) gerektirir.
+> **Sahadan:** Bayat cache bug'ları neredeyse her zaman kimsenin hatırlamadığı ikinci bir yazma yolundan gelir: bulk import, bir admin ekranı, scheduled job ya da production'da elle yapılmış bir SQL düzeltmesi. Cache eklerken o veriyi yazan her yeri listeleyin ve hepsine eviction ekleyin. Elle yapılan SQL güncellemesi elle eviction (ya da kısa bir TTL) gerektirir.
 
 ## 3. Cache stampede ve büyük key'ler
 
@@ -75,7 +75,7 @@ public DashboardSummary summary(UUID tenantId) {
 
 ## 4. Kısa ömürlü veri: işi TTL yapsın
 
-**Kural:** Ömrü olan geçici veri için (OTP kodları, session benzeri token'lar, resend cooldown'ları, rate-limit sayaçları) key TTL'i olan Redis ideal depodur. TTL hem süreyi hem temizliği yönetir: süre dolunca key kendiliğinden silinir, ayrı bir cleanup job gerekmez.
+**Kural:** Ömrü olan geçici veri için (OTP kodları, session benzeri token'lar, resend cooldown'ları, rate-limit sayaçları) key TTL'i olan Redis ideal storage'dır. TTL hem süreyi hem temizliği yönetir: süre dolunca key kendiliğinden silinir, ayrı bir cleanup job gerekmez.
 
 **Neden:** Veritabanında aynı veri için bir expiry kolonu, her okumada bir kontrol ve eski satırları silen bir scheduled job (çok instance'lı kurulumda ShedLock ile) gerekir. TTL ile bu üçü tek bir ayardır.
 
@@ -89,11 +89,11 @@ if (!Boolean.TRUE.equals(first)) {
 
 Süreli `setIfAbsent` tek bir `SET key value NX EX 60` komutudur; kontrol ve yazma instance'lar arasında atomiktir.
 
-## 5. Dağıtık kilitler
+## 5. Distributed lock'lar
 
 **Kural:** Bir işi aynı anda sadece tek bir instance yapabiliyorsa (ve iş bir scheduled job değilse; orada araç ShedLock'tur, bkz. [asenkron işler ve mesajlaşma](async-jobs-and-messaging.tr.md)), bekleme süresi ve lease süresi olan Redisson `RLock` kullanılır.
 
-**Neden:** Elle yazılmış bir `SETNX` kilidi genellikle zor kısımlardan birini unutur: kilit sahibi çökerse kilidi serbest bırakan lease, sadece kendi kilidini bırakmak ya da re-entrancy. Redisson bunları çözer.
+**Neden:** Elle yazılmış bir `SETNX` lock'u genellikle zor kısımlardan birini unutur: lock sahibi çökerse lock'u serbest bırakan lease, sadece kendi lock'unu bırakmak ya da re-entrancy. Redisson bunları çözer.
 
 ```java
 RLock lock = redisson.getLock("lock:invoice-numbering:" + tenantId);
@@ -107,19 +107,19 @@ try {
 }
 ```
 
-Kural veritabanında ifade edilebiliyorsa (unique constraint, `SELECT ... FOR UPDATE`, optimistic locking) o tercih edilir; bkz. [kalıcılık ve sorgular](persistence-and-queries.tr.md). Redis kilidi, kilitlenecek doğal bir satırı olmayan koordinasyon içindir.
+Kural veritabanında ifade edilebiliyorsa (unique constraint, `SELECT ... FOR UPDATE`, optimistic locking) o tercih edilir; bkz. [persistence ve sorgular](persistence-and-queries.tr.md). Redis lock'u, lock'lanacak doğal bir satırı olmayan koordinasyon içindir.
 
-## 6. Örnek: tek OTP primitifi, iki depolama seçeneği
+## 6. Örnek: tek OTP primitifi, iki storage seçeneği
 
 **Problem:** Tek bir soruyu cevaplayan bir OTP primitifi gerekiyor: "bu kod, bu (destination, type) için şu an geçerli mi?" Kodu tüketmek dışında yan etkisi olmamalı; tek kullanımlık, süreli ve çok instance'ta tutarlı olmalı. Her akış (hesap doğrulama, parola sıfırlama, 2FA) bunun üzerine kurulur.
 
-**Kilit fikir: depolama dışındaki her şey ortak.** Kod üreteci (`SecureRandom`), kanal gönderimi (bir `OtpSender` arayüzü ve dispatcher; SMS ve EMAIL bean'leri otomatik bağlanır), `otp.*` yapılandırması, enum'lar, hata kataloğu ve DTO'lar tek yerde durur. Değişen tek şey kodun nerede saklandığıdır.
+**Kilit fikir: storage dışındaki her şey ortak.** Kod üreteci (`SecureRandom`), kanal gönderimi (bir `OtpSender` arayüzü ve dispatcher; SMS ve EMAIL bean'leri otomatik bağlanır), `otp.*` konfigürasyonu, enum'lar, hata kataloğu ve DTO'lar tek yerde durur. Değişen tek şey kodun nerede saklandığıdır.
 
 | | ① Veritabanı (`/otp`) | ② Redis (`/otp/v2`) |
 | --- | --- | --- |
-| Depolama | `otps` tablosunda bir satır | Redis hash, key = `otpv2:{type}:{channel}:{destination}` |
+| Storage | `otps` tablosunda bir satır | Redis hash, key = `otpv2:{type}:{channel}:{destination}` |
 | Süre dolması | `expiry_time` kolonu, verify'da kontrol edilir | key TTL'i; süre dolunca key yok olur |
-| "Tek aktif kod" | (destination, type) için toplu `used = true` | yeni kod (type, channel, destination) key'ini ezer |
+| "Tek aktif kod" | (destination, type) için bulk `used = true` | yeni kod (type, channel, destination) key'ini ezer |
 | Tek kullanım | `used = true` işaretlenir | doğru kod key'i siler |
 | Temizlik | `OtpCleanupJob` + ShedLock | yok; TTL key'i düşürür |
 | Çok instance | paylaşılan veritabanı | paylaşılan Redis, veritabanı round trip'i yok |
@@ -189,18 +189,18 @@ public void check(String destination) {
 }
 ```
 
-Burada `INCR` ve `EXPIRE` iki ayrı komuttur; production'da ikisini tek bir Lua script'inde ya da `MULTI/EXEC` içinde çalıştırın ki aradaki bir çökme TTL'siz bir sayaç bırakamasın. Login, OTP ve parola sıfırlama için brute-force korumasının genel kuralları için bkz. [kimlik doğrulama ve oturumlar](../security/authentication-and-sessions.tr.md).
+Burada `INCR` ve `EXPIRE` iki ayrı komuttur; production'da ikisini tek bir Lua script'inde ya da `MULTI/EXEC` içinde çalıştırın ki aradaki bir çökme TTL'siz bir sayaç bırakamasın. Login, OTP ve parola sıfırlama için brute-force korumasının genel kuralları için bkz. [authentication ve session'lar](../security/authentication-and-sessions.tr.md).
 
 ## 8. Hangisi ne zaman
 
 - **Veritabanı:** üretilen ve kullanılan kodların kalıcı bir kaydı ya da audit trail'i gerekiyorsa.
 - **Redis:** sıfır tablo büyümesi olan, cleanup job gerektirmeyen, istek başı maliyeti düşük, kendiliğinden ölen OTP isteniyorsa ve Redis zaten sistemin parçasıysa (ya da başka nedenlerle gerekçelendirilmişse; bkz. [cache-and-search](../architecture/technology-selection/cache-and-search.tr.md)).
 
-İki varyant da aynı API şeklini sunar; bir servis üstündeki akışları değiştirmeden depolamayı değiştirebilir.
+İki varyant da aynı API şeklini sunar; bir servis üstündeki akışları değiştirmeden storage'ı değiştirebilir.
 
 ## İlgili dokümanlar
 
-- [Kimlik doğrulama ve oturumlar](../security/authentication-and-sessions.tr.md): brute-force koruması, reset token'ları.
+- [Authentication ve session'lar](../security/authentication-and-sessions.tr.md): brute-force koruması, reset token'ları.
 - [Cache ve arama](../architecture/technology-selection/cache-and-search.tr.md): Redis'in ne zaman ekleneceği.
 - [Asenkron işler ve mesajlaşma](async-jobs-and-messaging.tr.md): veritabanı cleanup job'u için ShedLock.
-- [Kalıcılık ve sorgular](persistence-and-queries.tr.md): veritabanı seviyesinde kilit ve constraint'ler.
+- [Persistence ve sorgular](persistence-and-queries.tr.md): veritabanı seviyesinde lock ve constraint'ler.

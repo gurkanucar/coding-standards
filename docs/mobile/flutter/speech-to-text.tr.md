@@ -79,7 +79,7 @@ try {
 }
 ```
 
-`SpeechToText` bir singleton'dır ve ikinci `initialize()` çağrısı önbellekteki sonucu **yeni callback'leri
+`SpeechToText` bir singleton'dır ve ikinci `initialize()` çağrısı cache'teki sonucu **yeni callback'leri
 kaydetmeden** döndürür. Yeniden açılan bir sayfa callback'leri tekrar bağlamalıdır:
 
 ```dart
@@ -140,7 +140,7 @@ dropdown'ı (uygulama dilinden önceden seçili), mikrofon butonu, canlı ara so
 
 - **Android emülatör:** mikrofon permission'ı verilmiş Google uygulaması ve "Virtual microphone uses host audio"
   ayarının açık olması gerekir. Android kendi başlama/bitiş bip seslerini çalar.
-- **iOS:** oturum başına bir dakika sınırı vardır; simülatör sıklıkla başarısız olur, bu yüzden cihazda test
+- **iOS:** session başına bir dakika sınırı vardır; simülatör sıklıkla başarısız olur, bu yüzden cihazda test
   edilir. Dinlemeden hemen önce TTS kullanmak başarısız olabilir: konuşma tamamlanana kadar beklenir.
 - **Gizlilik:** Android ve iOS sesi Google/Apple sunucularına gönderebilir. `SpeechListenOptions(onDevice: true)`
   desteklenen yerlerde cihaz üzerinde tanımayı zorlar (dil indirilmemişse başarısız olur).

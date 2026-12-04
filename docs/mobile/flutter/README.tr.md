@@ -2,12 +2,12 @@
 
 [🇬🇧 English](README.md) | 🇹🇷 Türkçe
 
-Flutter uygulamaları için standartlar ve tarifler: proje kurulumu, mimarinin temel parçaları ve paket entegrasyonları. Her doküman nedenini, platforma göre kurulumu, kullanımı ve dikkat edilecek noktaları anlatır.
+Flutter uygulamaları için standartlar ve tarifler: proje kurulumu, mimarinin temel parçaları ve package entegrasyonları. Her doküman nedenini, platforma göre kurulumu, kullanımı ve dikkat edilecek noktaları anlatır.
 
 ## Proje kurulumu ve build
 
 1. [Uygulama Görünen Adını Değiştirme](rename-app-display-name.tr.md)
-2. [Uygulama Paket Adını Değiştirme](change-app-package.tr.md)
+2. [Uygulama Package Adını Değiştirme](change-app-package.tr.md)
 3. [Uygulama İkonlarını Üretme](generate-app-icons.tr.md)
 4. [Native Splash Ekranı Üretme](generate-native-splash.tr.md)
 5. [Çalıştırma ve Build](run-and-build.tr.md)
@@ -21,10 +21,10 @@ Flutter uygulamaları için standartlar ve tarifler: proje kurulumu, mimarinin t
 10. [Sistem Uygulama Ayarlarını Açma](app-settings.tr.md)
 11. [Klavye Görünürlüğü](keyboard-visibility.tr.md)
 
-## Veri ve depolama
+## Veri ve storage
 
-12. [Güvenli Depolama (Secure Storage)](secure-storage.tr.md)
-13. [Hive ile Yerel Depolama](hive.tr.md)
+12. [Secure Storage](secure-storage.tr.md)
+13. [Hive ile Key-Value Storage](hive.tr.md)
 14. [Drift ile SQLite](drift.tr.md)
 15. [uuid ile ID Üretme](uuid.tr.md)
 16. [nanoid ile Kısa ID'ler](nanoid.tr.md)
@@ -34,10 +34,10 @@ Flutter uygulamaları için standartlar ve tarifler: proje kurulumu, mimarinin t
 17. [İzinler (Permissions)](permission-handler.tr.md)
 18. [Bağlantı Durumu (Connectivity)](connectivity.tr.md)
 19. [Cihaz Bilgisi](device-info.tr.md)
-20. [Paket Bilgisi](package-info.tr.md)
+20. [Package Bilgisi](package-info.tr.md)
 21. [flutter_udid ile Cihaz Kimliği](flutter-udid.tr.md)
 22. [Yerel Bildirimler](local-notifications.tr.md)
-23. [Biyometrik Kimlik Doğrulama](local-auth.tr.md)
+23. [Biyometrik Doğrulama](local-auth.tr.md)
 24. [Ekran Koruma](screen-protector.tr.md)
 25. [Uygulama İçi Değerlendirme](in-app-review.tr.md)
 

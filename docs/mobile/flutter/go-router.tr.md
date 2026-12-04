@@ -168,7 +168,7 @@ GoRoute(path: ':id', builder: (context, state) => ProductDetailPage(productId: s
 context.go(Routes.productDetail('2'));
 ```
 
-**Query parametresi**: isteğe bağlıdır; filtre, sıralama, sayfalama; yer imine eklenebilir.
+**Query parametresi**: isteğe bağlıdır; filtre, sıralama, pagination; yer imine eklenebilir.
 ```dart
 builder: (context, state) => ProductListPage(sort: state.uri.queryParameters['sort'])
 context.go(Routes.productsSortedBy('price'));
@@ -179,7 +179,7 @@ context.go(Routes.productsSortedBy('price'));
 context.go(Routes.productDetail(product.id), extra: product);
 ```
 ⚠️ `extra`; web'de sayfa yenilemede, deep link'lerde, tarayıcının ileri/geri butonlarında ve **redirect'lerde**
-(ör. login) **kaybolur**. Her zaman bir yedek yol (id ile arama) bulunur ya da path/query parametreleri kullanılır.
+(ör. login) **kaybolur**. Her zaman bir fallback (id ile arama) bulunur ya da path/query parametreleri kullanılır.
 Web'de state geri yükleme için ayrıca `GoRouter(extraCodec: ...)` gerekir.
 
 **Sonuç döndürme**:
@@ -271,7 +271,7 @@ Scaffold(
   `package:flutter_web_plugins/url_strategy.dart` içindeki `usePathUrlStrategy()` çağrılır ve sunucu tüm path'ler
   için `index.html` dönecek şekilde ayarlanır.
 - **Android / iOS:** App Links (intent filter + `assetlinks.json`) / Universal Links (Associated Domains +
-  `apple-app-site-association`) yapılandırılır. go_router path'i alır ve redirect'leri her zamanki gibi çalıştırır.
+  `apple-app-site-association`) konfigüre edilir. go_router path'i alır ve redirect'leri her zamanki gibi çalıştırır.
   Bkz. docs.flutter.dev/ui/navigation/deep-linking.
 - Her adres güvenilmeyen girdi olarak ele alınır: id'ler doğrulanır, "bulunamadı" durumu ele alınır.
 

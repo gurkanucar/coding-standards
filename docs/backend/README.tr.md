@@ -10,11 +10,11 @@ Gerçek projelerden çıkarılan derslere dayanan backend standartları. Örnekl
 - [ ] İstek ve cevaplar için DTO'lar; entity'ler service'in dışına çıkmaz. → [Kod Yapısı ve Katmanlar](code-structure.tr.md)
 - [ ] Standart hata formatını dönen global bir exception handler. → [REST rehberi](../api/rest/rest-api-design.tr.md)
 - [ ] İstekteki her alan için doğrulama. → [REST rehberi](../api/rest/rest-api-design.tr.md)
-- [ ] Refresh token'lı kimlik doğrulama iskeleti (JWT veya OAuth2). → [Kimlik Doğrulama](../architecture/technology-selection/auth.tr.md)
-- [ ] Her istekte trace id taşıyan yapılandırılmış loglama. → [Gözlemlenebilirlik](observability.tr.md)
-- [ ] Bir veritabanı migration aracı (Flyway, Liquibase, goose) ve boyutu ayarlanmış bir connection pool. → [Kalıcılık ve Sorgu Performansı](persistence-and-queries.tr.md)
-- [ ] Ortamlar: `dev / test / uat / prod`. → [Yapılandırma ve Deployment](configuration-and-deployment.tr.md)
-- [ ] Health (liveness ve readiness) ve metrikler. → [Gözlemlenebilirlik](observability.tr.md)
+- [ ] Refresh token'lı authentication iskeleti (JWT veya OAuth2). → [Authentication](../architecture/technology-selection/auth.tr.md)
+- [ ] Her istekte trace id taşıyan structured logging. → [Observability](observability.tr.md)
+- [ ] Bir veritabanı migration aracı (Flyway, Liquibase, goose) ve boyutu ayarlanmış bir connection pool. → [Persistence ve Sorgu Performansı](persistence-and-queries.tr.md)
+- [ ] Ortamlar: `dev / test / uat / prod`. → [Konfigürasyon ve Deployment](configuration-and-deployment.tr.md)
+- [ ] Health (liveness ve readiness) ve metrikler. → [Observability](observability.tr.md)
 - [ ] CI'da `.editorconfig`, formatter ve linter (varsa SonarQube). → [Backend Testleri](../testing/backend-testing.tr.md)
 - [ ] Dışarıya yapılan her çağrıda timeout. → [Dış Servisler ve Dosyalar](external-services-and-files.tr.md)
 - [ ] En azından kötüye kullanıma karşı rate limit. → [REST rehberi](../api/rest/rest-api-design.tr.md)
@@ -25,12 +25,12 @@ Gerçek projelerden çıkarılan derslere dayanan backend standartları. Örnekl
 İşe her projenin izlediği şekli anlatan [Proje Yapısı](../architecture/project-structure.tr.md) ile başlayın; stack'e özel yapılar [Spring Boot](java/project-layout.tr.md), [Go](go/project-layout.tr.md) ve [TypeScript](typescript/project-layout.tr.md) dokümanlarında. PocketBase projeleri [PocketBase Backend Standartları](pocketbase/pocketbase.tr.md) dokümanına uyar.
 
 1. [Kod Yapısı ve Katmanlar](code-structure.tr.md)
-2. [Kalıcılık ve Sorgu Performansı](persistence-and-queries.tr.md)
+2. [Persistence ve Sorgu Performansı](persistence-and-queries.tr.md)
 3. [Asenkron İşler, Scheduler ve Mesajlaşma](async-jobs-and-messaging.tr.md)
 4. [Cache ve Kısa Ömürlü Veri](caching-and-otp.tr.md)
 5. [Dış Servisler ve Dosyalar](external-services-and-files.tr.md)
-6. [Gözlemlenebilirlik](observability.tr.md)
-7. [Yapılandırma ve Deployment](configuration-and-deployment.tr.md)
+6. [Observability](observability.tr.md)
+7. [Konfigürasyon ve Deployment](configuration-and-deployment.tr.md)
 8. [Pattern Sözlüğü](patterns.tr.md)
 9. [Adapter ve Strategy: Dış Servisleri Domain'in Dışında Tutmak](adapter-and-strategy.tr.md)
 
@@ -39,7 +39,7 @@ Gerçek projelerden çıkarılan derslere dayanan backend standartları. Örnekl
 | Alan | En sık unutulan |
 | --- | --- |
 | ORM | N+1, projection, bulk işlemler, optimistic locking |
-| API | Cursor sayfalama, toplu endpoint'ler, `Idempotency-Key` |
+| API | Cursor pagination, bulk endpoint'ler, `Idempotency-Key` |
 | Async | Outbox + idempotent consumer, ShedLock, manuel ack |
 | Log | Trace id + MDC'nin temizlenmesi, kontrolden çıkan log hacmi |
 | Güvenlik | İçeriğe göre dosya tipi, girdi doğrulama, secret'lar için vault, timeout, en az yetki |

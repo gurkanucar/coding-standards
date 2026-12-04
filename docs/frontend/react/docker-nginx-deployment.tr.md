@@ -17,7 +17,7 @@ Production container'ı Vite uygulamasını Node ve pnpm ile build eder, ardınd
 
 ## Multi-stage image
 
-Multi-stage bir Dockerfile kullanılır. İlk aşama kilitli bağımlılıkları kurar ve production build'ini çalıştırır (örneğin `pnpm build:production`). İkinci aşama Nginx'i ve kopyalanan `dist` klasörünü içerir. Node.js, kaynak dosyalar, development bağımlılıkları ve pnpm runtime image'ına kopyalanmaz.
+Multi-stage bir Dockerfile kullanılır. İlk aşama lockfile'da sabitlenmiş dependency'leri kurar ve production build'ini çalıştırır (örneğin `pnpm build:production`). İkinci aşama Nginx'i ve kopyalanan `dist` klasörünü içerir. Node.js, kaynak dosyalar, development dependency'leri ve pnpm runtime image'ına kopyalanmaz.
 
 Kurulum adımı manifest ve lockfile ile birlikte `pnpm-workspace.yaml` dosyasını da kopyalar, çünkü pnpm ayarlarını oradan okur. Kurulum `--ignore-scripts` ile çalışır: Git hook'larını kuran bir `prepare` hook'u başarısız olur, çünkü `.dockerignore` `.git` klasörünü build context'inin dışında tutar.
 
@@ -54,7 +54,7 @@ docker build \
   -t my-app .
 ```
 
-Bu değerler tarayıcıya açık konfigürasyondur ve asla gizli kimlik bilgisi içermez. Production varsayılanları mock'lamayı (örneğin MSW) kapatmalıdır. Bkz. [Ortam Yapılandırması](environment-configuration.tr.md).
+Bu değerler tarayıcıya açık konfigürasyondur ve asla secret içermez. Production varsayılanları mock'lamayı (örneğin MSW) kapatmalıdır. Bkz. [Environment Konfigürasyonu](environment-configuration.tr.md).
 
 ## Nginx davranışı
 
@@ -77,7 +77,7 @@ Nginx build'i sunmanın bir yoludur; `dist/` klasörünü statik bir hosting'e k
 /*  /index.html  200
 ```
 
-Statik bir asset olarak gelir; Nginx tarafında hiçbir maliyeti yoktur ve build bir gün o şekilde deploy edilirse hazırda bekler. Yönlendirme yerine `200` kullanmak önemlidir: 302 adres çubuğunu yeniden yazar, liste sayfaları ise filtrelerini URL'de tutar (bkz. [Liste State'i için URL Search Parametreleri](url-search-params.tr.md)).
+Statik bir asset olarak gelir; Nginx tarafında hiçbir maliyeti yoktur ve build bir gün o şekilde deploy edilirse hazırda bekler. Redirect yerine `200` kullanmak önemlidir: 302 adres çubuğunu yeniden yazar, liste sayfaları ise filtrelerini URL'de tutar (bkz. [Liste State'i için URL Search Parametreleri](url-search-params.tr.md)).
 
 ## Doğrulama
 

@@ -18,7 +18,7 @@ Neden mikroservis değil de modüler monolit olduğu [Mimari Stil](technology-se
 - [ ] Bir feature'ı diğerleri sadece onun public yüzeyi üzerinden kullanır; kimse iç kısımlarını import etmez.
 - [ ] Hiçbir feature başka bir feature'ın tablolarını sorgulamaz veya join etmez.
 - [ ] Diğer feature'lardaki yan etkiler, transactional outbox ile yazılan event'ler üzerinden olur.
-- [ ] Her sorgu mevcut kiracıyla sınırlanır.
+- [ ] Her sorgu mevcut tenant'la sınırlanır.
 - [ ] Hatalar feature başına tiplidir ve tek bir yerde, [REST rehberi](../api/rest/rest-api-design.tr.md) formatında cevaba çevrilir.
 - [ ] Sınırlar CI'da çalışan bir mimari test veya lint kuralıyla zorlanır.
 - [ ] Frontend'de, kullandığı her backend feature'ı için aynı isimde bir feature vardır.
@@ -33,7 +33,7 @@ Neden mikroservis değil de modüler monolit olduğu [Mimari Stil](technology-se
 | Shared kernel / contract'lar | `domain/shared/` (base entity, base filter, base specification) | `internal/contracts/events/` | `packages/contracts/` (zod şemaları, event payload'ları) |
 | Composition root | Spring'in container'ı | `internal/app/` | `src/container.ts` |
 | Giriş noktası | `@SpringBootApplication` sınıfı | `cmd/api/main.go` | `src/api.ts`, `src/worker.ts`, `src/migrate.ts` |
-| Feature'ın public yüzeyi | `XFinder` ve use case'ler | tüketicinin tanımladığı port interface'leri, `app` içinde bağlanır | `create<Name>Module(deps)` içeren `index.ts` |
+| Feature'ın public yüzeyi | `XFinder` ve use case'ler | consumer'ın tanımladığı port interface'leri, `app` içinde bağlanır | `create<Name>Module(deps)` içeren `index.ts` |
 | Sınır kontrolü | ArchUnit testi (önerilen) | `internal/architecture/architecture_test.go` | `eslint-plugin-boundaries` + dependency-cruiser |
 | Frontend feature'ı | `frontend/src/features/<feature>/` | (ayrı web uygulaması) | `apps/web/src/features/<feature>/` |
 
@@ -54,9 +54,9 @@ Neden mikroservis değil de modüler monolit olduğu [Mimari Stil](technology-se
 ```
 
 - **Feature'lar** iş kurallarını içerir. Bir feature yeteneğin adını alır (`orders`, `stock-groups`), asla bir katmanın adını değil (`services`, `helpers`).
-- **platform** her projede aynı olacak kodu içerir: veritabanı bağlantısı ve transaction'lar, HTTP hata handler'ı, request id'ler ve loglama, outbox, sayfalama yardımcıları. Hiçbir feature'ı import etmez. Platform kodunun bir feature'dan bir şeye ihtiyacı varsa (örneğin "mevcut kullanıcı kim"), feature ona bunu wiring sırasında bir fonksiyon olarak verir.
+- **platform** her projede aynı olacak kodu içerir: veritabanı bağlantısı ve transaction'lar, HTTP hata handler'ı, request id'ler ve loglama, outbox, pagination yardımcıları. Hiçbir feature'ı import etmez. Platform kodunun bir feature'dan bir şeye ihtiyacı varsa (örneğin "mevcut kullanıcı kim"), feature ona bunu wiring sırasında bir fonksiyon olarak verir.
 - **contracts** bir sınırı geçen veri tanımlarını tutar: feature'lar arası event payload'ları, frontend'le paylaşılan request/response şemaları. Projeden hiçbir şey import etmez.
-- **Composition root** her feature'ı bağımlılıklarıyla kurar, event'leri subscriber'larına bağlar ve route'ları mount eder. Bütün feature'ları bilen tek yer burasıdır.
+- **Composition root** her feature'ı dependency'leriyle kurar, event'leri subscriber'larına bağlar ve route'ları mount eder. Bütün feature'ları bilen tek yer burasıdır.
 
 Üst seviyede `utils/`, `common/` veya `shared/` gibi bir çöplük olmaz: bir yardımcı ya tek bir feature'a ya da `platform`'a aittir.
 
@@ -67,7 +67,7 @@ Bir feature'ın içinde her dosyanın tek bir rolü vardır. İsimler stack'e g�
 | Rol | Ne yapar | Spring Boot | Go | TypeScript |
 | --- | --- | --- | --- | --- |
 | Transport | İsteği parse eder, bir use case çağırır, cevabı yazar | `controller/` | `handler/` | `*.routes.ts` |
-| Use case | Tek bir iş operasyonu: yükle, kontrol et, değiştir, kaydet, yayınla | `usecase/<Verb><X>UseCase` | `service/` | `use-cases/` |
+| Use case | Tek bir iş operasyonu: yükle, kontrol et, değiştir, kaydet, publish et | `usecase/<Verb><X>UseCase` | `service/` | `use-cases/` |
 | Domain | Entity'ler, değer tipleri, saf kurallar, feature hata kodları | `entity/`, `enums/`, `exception/` | `domain/` | `*.policy.ts`, contract'lar |
 | Repository | Veritabanıyla konuşan tek kod | `repository/` | `repository/` (+ sqlc `db/`) | `*.repo.ts`, `*.schema.ts` |
 | Mapping | Entity → response DTO, request → entity | `mapper/` (MapStruct) | handler / repository içinde | `*.mapper.ts` |
@@ -102,7 +102,7 @@ Bir feature, küçük bir public yüzey dışında her şeyi gizler. Diğer feat
 | --- | --- | --- |
 | Başka bir feature'ın sahip olduğu veriyi okumak | Onun public yüzeyini çağırmak | Spring: `stockGroupFinder.requireById(id)`; Go: `catalog`'un implement ettiği `orders/service` port'u `ProductReader`; TS: `import { canActOn } from '#modules/identity'` |
 | Başka bir feature'ı aynı transaction içinde senkron değiştirmek | Onun public operasyonunu çağırmak; çağıranın transaction'ına katılır | Go: `inventory.Reserve`, `orders.PlaceOrder`'ın transaction'ına katılır; stok yetmezse sipariş de geri alınır |
-| Başka bir feature'da yan etki tetiklemek | Aynı transaction içinde bir event yayınlamak (outbox); diğer feature subscribe olur | `orders.order_placed.v1` → inventory ve notifications subscriber'ları |
+| Başka bir feature'da yan etki tetiklemek | Aynı transaction içinde bir event publish etmek (outbox); diğer feature subscribe olur | `orders.order_placed.v1` → inventory ve notifications subscriber'ları |
 
 Kurallar:
 
@@ -111,15 +111,15 @@ Kurallar:
 - **Çağrılar tek yöne gider.** Feature'lar döngüsüz bir graf oluşturur. İki feature birbirine ihtiyaç duyuyorsa çağrı üst seviyedeki feature'dan alttakine gider (orders → products), alttaki üsttekini bir event'le haberdar eder.
 - **Event'ler id'leri ve en az veriyi taşır, versiyonludur** (`order_placed.v1`; geriye uyumsuz bir değişiklik `v2` olur). Subscriber'lar idempotent'tir. Outbox ve subscriber kuralları [Asenkron İşler, Scheduler ve Mesajlaşma](../backend/async-jobs-and-messaging.tr.md) dokümanında.
 
-## 5. Kiracı her veri erişiminin parçasıdır
+## 5. Tenant her veri erişiminin parçasıdır
 
-İş projelerim çok kiracılıdır (organizasyon → workspace ya da sadece organizasyon); kiracısı olmayan bir proje bu bölümü atlar. Kiracı her istekte bir kez doğrulanmış token'dan çözülür ve request context'inde tutulur; asla istek gövdesinden alınmaz.
+İş projelerim multi-tenant'tır (organizasyon → workspace ya da sadece organizasyon); tenant'ı olmayan bir proje bu bölümü atlar. Tenant her istekte bir kez doğrulanmış token'dan çözülür ve request context'inde tutulur; asla request body'den alınmaz.
 
-- Kiracı verisini okuyan veya yazan her repository çağrısı kiracıyla sınırlanır: kiracı id'si her repository fonksiyonunun parametresidir ya da bir finder kaydı yükledikten hemen sonra bunu kontrol eder.
-- Başka bir kiracının kaydına **403 değil 404** dönülür; böylece kaydın var olduğu belli olmaz.
-- Her liste sorgusunda kiracı filtresi ilk sıradadır.
+- Tenant verisini okuyan veya yazan her repository çağrısı tenant'la sınırlanır: tenant id'si her repository fonksiyonunun parametresidir ya da bir finder kaydı yükledikten hemen sonra bunu kontrol eder.
+- Başka bir tenant'ın kaydına **403 değil 404** dönülür; böylece kaydın var olduğu belli olmaz.
+- Her liste sorgusunda tenant filtresi ilk sıradadır.
 
-Bunun neden önemli olduğu [API Zafiyetleri](../security/api-vulnerabilities.tr.md) dokümanında (BOLA ve unutulan kiracı filtresi).
+Bunun neden önemli olduğu [API Zafiyetleri](../security/api-vulnerabilities.tr.md) dokümanında (BOLA ve unutulan tenant filtresi).
 
 ## 6. Hatalar: feature başına tipli, tek bir yerde cevaba çevrilir
 
@@ -154,12 +154,12 @@ Bir frontend feature'ının yapısı [Feature Mimarisi](../frontend/react/featur
 
 1. Referans feature'ın klasörünü kopyalayıp yeniden adlandırın.
 2. Sözleşmeyi tanımlayın: request ve response DTO'ları (varsa event payload'ları).
-3. Bu feature'ın sahip olduğu tablolar için migration'ı yazın (bkz. [Kalıcılık ve Sorgu Performansı](../backend/persistence-and-queries.tr.md)).
-4. Kiracıyla sınırlanmış repository, sonra use case'ler, sonra mapper, sonra transport.
+3. Bu feature'ın sahip olduğu tablolar için migration'ı yazın (bkz. [Persistence ve Sorgu Performansı](../backend/persistence-and-queries.tr.md)).
+4. Tenant'la sınırlanmış repository, sonra use case'ler, sonra mapper, sonra transport.
 5. Desteklenen her dilde mesajlarıyla feature hata kodları.
 6. Composition root'ta bağlayın (varsa modül seviye listesine de ekleyin).
 7. Testler: saf domain kuralları, use case'ler ve ana akış için bir entegrasyon veya HTTP testi (bkz. [Backend Testleri](../testing/backend-testing.tr.md)).
-8. Aynı isimde frontend feature'ı, route'u ve çeviri anahtarları.
+8. Aynı isimde frontend feature'ı, route'u ve çeviri key'leri.
 9. Pull request açmadan önce sınır kontrolünü yerelde çalıştırın.
 
 ## 10. Gerçek projelerde görülen sapmalar ve çiğnedikleri kural
@@ -168,15 +168,15 @@ Bunlar üç proje karşılaştırılırken çıktı. Bir sonraki proje tekrar et
 
 | Sapma | Kural |
 | --- | --- |
-| Bir use case başka bir feature'ın repository'sini inject ediyor (ya da tek bir silme operasyonu birçoğunu) | Diğer feature'ın public yüzeyini kullanın; zincirleme silmede bir event yayınlayın ya da her feature kendi verisini temizlesin |
+| Bir use case başka bir feature'ın repository'sini inject ediyor (ya da tek bir silme operasyonu birçoğunu) | Diğer feature'ın public yüzeyini kullanın; zincirleme silmede bir event publish edin ya da her feature kendi verisini temizlesin |
 | Eski feature'lar hâlâ farklı bir stil kullanıyor (controller'a doğrudan inject edilen CRUD service), yeniler use case kullanıyor | Proje başına tek stil; eski feature'ları taşıyın ya da referansı güncelleyin |
 | Use case olmayan yardımcılar (finder'lar, scheduler'lar, builder'lar) `usecase` klasöründe duruyor | Onlara kendi klasörlerini veya dosya rollerini verin |
 | Bir use case HTTP tipi dönüyor (`ResponseEntity`) | Use case'ler veri döner; cevabı transport katmanı kurar |
-| Entity'ler kiracılarına üç farklı şekilde referans veriyor | Tek bir şekil, her yerde |
+| Entity'ler tenant'larına üç farklı şekilde referans veriyor | Tek bir şekil, her yerde |
 | Şema production'da `ddl-auto: update` ile yönetiliyor | Sadece migration (Flyway, goose, drizzle-kit) |
 | Mapping bazen use case'te, bazen route'ta yapılıyor | Mapping her stack'te tek bir yerde yapılır |
 | Sınır kuralı sunucuda var ama web uygulamasında yok | İki tarafta da aynı türden bir kontrol |
-| Commit edilmiş `.env` dosyaları, hiç test çalıştırmayan CI | Bkz. [Secret'lar ve Yapılandırma](../security/secrets-and-configuration.tr.md) ve [Backend Testleri](../testing/backend-testing.tr.md) |
+| Commit edilmiş `.env` dosyaları, hiç test çalıştırmayan CI | Bkz. [Secret'lar ve Konfigürasyon](../security/secrets-and-configuration.tr.md) ve [Backend Testleri](../testing/backend-testing.tr.md) |
 
 ## İlgili dokümanlar
 

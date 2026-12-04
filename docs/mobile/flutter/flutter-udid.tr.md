@@ -34,19 +34,19 @@ if (!kIsWeb) {
 ### 3. Nereden gelir
 | Platform | Kaynak | Ne zaman değişir |
 |---|---|---|
-| Android | `Settings.Secure.ANDROID_ID` (Android 8'den beri imzalama anahtarı + kullanıcı + cihaz başına) | fabrika ayarlarına dönüş, farklı imzalama anahtarı (debug ve release farklıdır!) |
-| iOS | `identifierForVendor`, Keychain'de önbelleklenir (yalnızca bu cihaz, senkronize edilmez) | cihazın silinmesi, yeni bir cihaza geri yükleme |
-| macOS | donanım UUID'si, Keychain'de önbelleklenir | — |
+| Android | `Settings.Secure.ANDROID_ID` (Android 8'den beri signing key + kullanıcı + cihaz başına) | fabrika ayarlarına dönüş, farklı signing key (debug ve release farklıdır!) |
+| iOS | `identifierForVendor`, Keychain'de cache'lenir (yalnızca bu cihaz, senkronize edilmez) | cihazın silinmesi, yeni bir cihaza geri yükleme |
+| macOS | donanım UUID'si, Keychain'de cache'lenir | — |
 | Windows | BIOS/SMBIOS UUID (WMI) | anakart değişimi; klonlanmış VM'lerde aynı olabilir |
 | Linux | `/etc/machine-id` | işletim sistemi yeniden kurulumu; klonlanmış imajlarda aynı olabilir |
 
 ### 4. Doğru ve yanlış kullanımlar
 **Doğru:** "bu cihazı hatırla" / güvenilen cihaz listeleri, ücretsiz denemeyi cihaz başına sınırlamak, cihaz başına
-push/oturum kayıtları, backend'de dolandırıcılık sinyalleri.
+push/session kayıtları, backend'de dolandırıcılık sinyalleri.
 
 **Yanlış:**
-- **Kimlik doğrulama**: değer root/jailbreak yapılmış cihazlarda ve emülatörlerde taklit edilebilir. Token'lar,
-  biyometrik kilit açma ([local_auth ile Biyometrik Kimlik Doğrulama](local-auth.tr.md)) ve sunucu kontrolleriyle
+- **Authentication**: değer root/jailbreak yapılmış cihazlarda ve emülatörlerde taklit edilebilir. Token'lar,
+  biyometrik kilit açma ([local_auth ile Biyometrik Doğrulama](local-auth.tr.md)) ve sunucu kontrolleriyle
   birlikte kullanılır.
 - **Reklam/uygulamalar arası takip**: `ANDROID_ID` için Google Play politikasına aykırıdır; iOS'ta ATT gerektirir.
 - **Kalıcı bir kullanıcı id'si**: kullanıcılar cihaz değiştirir; hesap id'si kullanılır.
@@ -63,6 +63,6 @@ kopyalama butonuyla gösterir (web'de gizlidir).
 
 ## Alternatifler
 - Uygulama kurulumu id'si: ilk açılışta bir UUID üretilir ([uuid ile ID Üretme](uuid.tr.md)) ve
-  `flutter_secure_storage` içinde saklanır ([Güvenli Depolama (token'lar, gizli bilgiler)](secure-storage.tr.md)):
+  `flutter_secure_storage` içinde saklanır ([Secure Storage (token'lar, secret'lar)](secure-storage.tr.md)):
   cihaz parmak izi çıkarmaz; yeniden kurulumda sıfırlanır (Android) ya da Keychain'de korunur (iOS).
 - Analitik tarzı kullanımlar için Firebase Installations id / App Set ID (Android).

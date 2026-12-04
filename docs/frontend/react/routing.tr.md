@@ -58,7 +58,7 @@ Testler, dışa aktarılan `routes` dizisiyle `createMemoryRouter` kullanır; bu
 
 ## Production sunucusu
 
-Production'da web sunucusu, `/settings` gibi bilinmeyen uygulama yollarını `index.html`'e yönlendirmek (rewrite) zorundadır; aksi halde iç içe bir route'ta sayfa yenilendiğinde sunucu 404 döner. Bkz. [Docker ve Nginx ile Deploy](docker-nginx-deployment.tr.md).
+Production'da web sunucusu, `/settings` gibi bilinmeyen uygulama yollarını `index.html`'e rewrite etmek zorundadır; aksi halde iç içe bir route'ta sayfa yenilendiğinde sunucu 404 döner. Bkz. [Docker ve Nginx ile Deploy](docker-nginx-deployment.tr.md).
 
 ## Kaynaklar
 

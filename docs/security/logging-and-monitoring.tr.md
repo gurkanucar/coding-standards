@@ -6,21 +6,21 @@ Loglar ve izleme, bir saldırıyı fark etmenin ve sonrasında ne olduğunu yeni
 
 ## Hızlı kontrol listesi
 
-- [ ] Şifreler, token'lar, cookie'ler, API anahtarları ve istek/cevap gövdelerinin tamamı asla loglanmaz; logger'da redaction yapılandırılır.
+- [ ] Şifreler, token'lar, cookie'ler, API key'leri ve request/response body'lerinin tamamı asla loglanmaz; logger'da redaction konfigüre edilir.
 - [ ] Kişisel veri sadece gerektiğinde ve değeri yerine ID'si ile loglanır.
 - [ ] Loglar yapısaldır (JSON); kullanıcı girdisi mesaj metninin parçası değil, ayrı bir alandır.
 - [ ] Güvenlik açısından önemli işlemler (login, logout, şifre ve rol değişikliği, export, admin işlemleri) bir audit kaydı yazar.
 - [ ] Her isteğin bir request id'si vardır; cevaplarda döner ve her log satırında ve hata raporunda yer alır.
-- [ ] Hata izleme aracında (Sentry vb.) PII kapalıdır ve header, cookie ve gövde için temizleme hook'u vardır.
+- [ ] Hata izleme aracında (Sentry vb.) PII kapalıdır ve header, cookie ve body için temizleme hook'u vardır.
 - [ ] Auth hatası artışları, rate limit aşımları ve 5xx artışları için alarm vardır ve bunları biri alır.
 - [ ] Loglar sunucudan dışarı gönderilir, tanımlı bir süre saklanır ve erişimi kısıtlıdır.
 - [ ] Health endpoint'leri sadece durum döner; teşhis endpoint'leri dışarıya kapalıdır.
 
-## 1. Şifreleri, token'ları ve istek gövdelerinin tamamını loglamak
+## 1. Şifreleri, token'ları ve request body'lerin tamamını loglamak
 
-**Hata:** İstek gövdesi, tüm header'lar veya kullanıcı nesnesinin tamamı "debug için" loglanıyor; böylece şifreler, `Authorization` header'ları, refresh token'lar, cookie'ler ve API anahtarları log dosyalarına düşüyor.
+**Hata:** Request body, tüm header'lar veya kullanıcı nesnesinin tamamı "debug için" loglanıyor; böylece şifreler, `Authorization` header'ları, refresh token'lar, cookie'ler ve API key'leri log dosyalarına düşüyor.
 
-**Neden tehlikeli:** Loglar pek çok yere kopyalanır (log platformu, yedekler, destek kayıtları, laptop'lar) ve veritabanından çok daha fazla kişi tarafından okunur. Onları okuyabilen herkes bir token'ı tekrar kullanabilir veya şifreyle giriş yapabilir. Logdaki bir session token'ı, oturumun kendisi kadar değerlidir.
+**Neden tehlikeli:** Loglar pek çok yere kopyalanır (log platformu, yedekler, destek kayıtları, laptop'lar) ve veritabanından çok daha fazla kişi tarafından okunur. Onları okuyabilen herkes bir token'ı tekrar kullanabilir veya şifreyle giriş yapabilir. Logdaki bir session token'ı, session'ın kendisi kadar değerlidir.
 
 ```ts
 // ❌ Hono: dumps the login body (password) and every header (Authorization, Cookie)
@@ -147,7 +147,7 @@ await db.transaction(async (tx) => {
 });
 ```
 
-Asgari olaylar: başarılı ve başarısız login, logout, şifre değişikliği ve sıfırlama, MFA değişiklikleri, rol ve yetki değişiklikleri, kullanıcı oluşturma ve pasifleştirme, veri export'ları, admin işlemleri ve destek ekibinin başka kiracıların verisine erişimi. Kim, ne, hedef, ne zaman, nereden (IP, user agent) ve request id saklanır; secret'lar asla saklanmaz. Uygulamanın veritabanı rolü audit tablosuna sadece `INSERT` yapabilir, `UPDATE` veya `DELETE` yapamaz. Keycloak, Logto veya authentik kullanıyorsanız login olayları için onların kendi event log'ları açılır; uygulamanın audit log'u iş işlemleri için kullanılır ([Kimlik Doğrulama ve Oturum](authentication-and-sessions.tr.md) dokümanına bakın).
+Asgari event'ler: başarılı ve başarısız login, logout, şifre değişikliği ve sıfırlama, MFA değişiklikleri, rol ve yetki değişiklikleri, kullanıcı oluşturma ve pasifleştirme, veri export'ları, admin işlemleri ve destek ekibinin başka tenant'ların verisine erişimi. Kim, ne, hedef, ne zaman, nereden (IP, user agent) ve request id saklanır; secret'lar asla saklanmaz. Uygulamanın veritabanı rolü audit tablosuna sadece `INSERT` yapabilir, `UPDATE` veya `DELETE` yapamaz. Keycloak, Logto veya authentik kullanıyorsanız login event'leri için onların kendi event log'ları açılır; uygulamanın audit log'u iş işlemleri için kullanılır ([Authentication ve Session](authentication-and-sessions.tr.md) dokümanına bakın).
 
 **Nasıl yakalanır:** Entegrasyon testleri, her hassas endpoint'in beklenen audit kaydını yazdığını doğrular. Yeni admin veya export endpoint'leri review'da audit çağrısı açısından kontrol edilir.
 
@@ -182,13 +182,13 @@ app.onError((err, c) => {
 });
 ```
 
-ID, kuyruk consumer'larına mesaj header'larında taşınır. Birden fazla servis varsa özel bir ID yerine OpenTelemetry ve W3C `traceparent` header'ı kullanılır. İstemciden gelen `X-Request-Id` kabul ediliyorsa loglanmadan önce uzunluğu ve karakterleri doğrulanır. Hata cevapları sadece bu ID'yi döner, iç detayları asla dönmez ([REST API Tasarım Rehberi](../api/rest/rest-api-design.tr.md)'ne bakın).
+ID, queue consumer'larına mesaj header'larında taşınır. Birden fazla servis varsa özel bir ID yerine OpenTelemetry ve W3C `traceparent` header'ı kullanılır. İstemciden gelen `X-Request-Id` kabul ediliyorsa loglanmadan önce uzunluğu ve karakterleri doğrulanır. Hata cevapları sadece bu ID'yi döner, iç detayları asla dönmez ([REST API Tasarım Rehberi](../api/rest/rest-api-design.tr.md)'ne bakın).
 
-**Nasıl yakalanır:** Her 5xx cevap gövdesinde bir `traceId` vardır ve log platformunda bu ID ile arama yapıldığında ilgili satırlar gelir.
+**Nasıl yakalanır:** Her 5xx response body'sinde bir `traceId` vardır ve log platformunda bu ID ile arama yapıldığında ilgili satırlar gelir.
 
 ## 6. Hata izleme araçlarının hassas veri toplaması
 
-**Hata:** Sentry (veya benzer bir araç) varsayılan ya da "her şeyi gönder" ayarlarıyla başlatılıyor; böylece istek gövdelerini, cookie'leri, header'ları, kullanıcı IP'lerini ve session replay açıksa ekran içeriğini topluyor.
+**Hata:** Sentry (veya benzer bir araç) varsayılan ya da "her şeyi gönder" ayarlarıyla başlatılıyor; böylece request body'lerini, cookie'leri, header'ları, kullanıcı IP'lerini ve session replay açıksa ekran içeriğini topluyor.
 
 **Neden tehlikeli:** Hata takip aracı, token'ların ve kişisel verilerin üçüncü taraftaki bir kopyasına dönüşür; çoğu zaman production'dan daha geniş bir erişimle. Frontend replay, kullanıcıların formlara yazdıklarını kaydedebilir.
 
@@ -219,7 +219,7 @@ Sentry.init({
 
 Sentry proje ayarlarında sunucu tarafı veri temizleme (data scrubbing) de açılır ve breadcrumb'ların ne topladığı kontrol edilir (console log'ları ve istek URL'leri token içerebilir). Aynısı Flutter (`sentry_flutter`) ve Java SDK'ları için de geçerlidir.
 
-**Nasıl yakalanır:** Canlıya çıkmadan önce, login olmuş bir oturumdan test hatası tetiklenir ve yakalanan olay header, cookie ve gövde içeriği açısından incelenir.
+**Nasıl yakalanır:** Canlıya çıkmadan önce, login olmuş bir session'dan test hatası tetiklenir ve yakalanan event header, cookie ve body içeriği açısından incelenir.
 
 ## 7. Auth hataları, rate limit aşımları ve 5xx artışları için alarm olmaması
 
@@ -248,7 +248,7 @@ groups:
         labels: { severity: critical }
 ```
 
-Eşik değerleri normal trafiğe göre belirlenir ve alarmlar gerçekten birinin okuduğu bir kanala yönlendirilir. Diğer faydalı alarmlar: tek bir hesaba veya tek bir IP'den çok sayıda başarısız login, admin rolü verilmesi, toplu export'lar, audit log yazımının hata vermesi.
+Eşik değerleri normal trafiğe göre belirlenir ve alarmlar gerçekten birinin okuduğu bir kanala route edilir. Diğer faydalı alarmlar: tek bir hesaba veya tek bir IP'den çok sayıda başarısız login, admin rolü verilmesi, bulk export'lar, audit log yazımının hata vermesi.
 
 **Nasıl yakalanır:** Her alarmın bir sahibi vardır ve test sırasında en az bir kez tetiklenmiştir. Alarm gürültüsü ayda bir gözden geçirilir; her zaman yok sayılan bir alarm, hiç alarm olmamasıyla aynıdır.
 

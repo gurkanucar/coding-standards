@@ -1,8 +1,8 @@
-# Ortam Yapılandırması
+# Environment Konfigürasyonu
 
 [🇬🇧 English](environment-configuration.md) | 🇹🇷 Türkçe
 
-Projeler Vite mode'larını ve küçük, tipli bir yapılandırma katmanını kullanır. Böylece uygulama kodu ortam değerlerini her zaman tek ve tutarlı bir yerden okur.
+Projeler Vite mode'larını ve küçük, tipli bir konfigürasyon katmanını kullanır. Böylece uygulama kodu environment değerlerini her zaman tek ve tutarlı bir yerden okur.
 
 ## Dosya yapısı
 
@@ -19,7 +19,7 @@ Projeler Vite mode'larını ve küçük, tipli bir yapılandırma katmanını ku
     └── vite-env.d.ts
 ```
 
-## Ortam dosyaları
+## Environment dosyaları
 
 Vite dosyaları şu sırayla yükler:
 
@@ -36,19 +36,19 @@ Commit'lenen dosyalar:
 - `.env.development`: development varsayılanları.
 - `.env.production`: production varsayılanları.
 - `.env.test`: otomatik testlerin varsayılanları.
-- `.env.example`: geliştiriciler ve deploy yapılandırması için referans.
+- `.env.example`: geliştiriciler ve deploy konfigürasyonu için referans.
 
 `.local` ile biten dosyalar asla commit'lenmez. Vite şablonunun oluşturduğu `.gitignore` içindeki `*.local` kuralı bu dosyaları zaten dışarıda bırakır; bu kural korunur.
 
-## Public değişkenler ve gizli bilgiler
+## Public değişkenler ve secret'lar
 
 Tarayıcı kodunda sadece `VITE_` önekli değişkenler kullanılabilir. Bu değerler client bundle'ına gömülür ve herkese açıktır.
 
-Parola, private API anahtarı, imzalama secret'ı veya veritabanı bilgileri asla bir `VITE_*` değişkeninde tutulmaz. Hassas değerler güvenilir bir backend'de kalır.
+Parola, private API key, signing secret veya veritabanı bilgileri asla bir `VITE_*` değişkeninde tutulmaz. Hassas değerler güvenilir bir backend'de kalır.
 
 ## Tipli erişim
 
-Özel ortam değişkenlerinin tipleri `src/vite-env.d.ts` dosyasında tanımlanır:
+Özel environment variable'ların tipleri `src/vite-env.d.ts` dosyasında tanımlanır:
 
 ```ts
 interface ImportMetaEnv {
@@ -59,7 +59,7 @@ interface ImportMetaEnv {
 }
 ```
 
-Uygulama kodu, `import.meta.env`'i kod tabanının her yerinde okumak yerine normalize edilmiş yapılandırma nesnesini import eder:
+Uygulama kodu, `import.meta.env`'i kod tabanının her yerinde okumak yerine normalize edilmiş konfigürasyon nesnesini import eder:
 
 ```ts
 import { env } from './config/env'
@@ -70,29 +70,29 @@ console.log(env.mockApi)
 console.log(env.mode)
 ```
 
-API feature'ları normalize edilmiş değerleri (`apiBaseUrl` gibi) base URL'i kendileri okumak yerine ortak bir API client üzerinden kullanır. Böylece başka bir backend'e geçmek için endpoint component'lerini değil, sadece ortam yapılandırmasını değiştirmek yeterlidir.
+API feature'ları normalize edilmiş değerleri (`apiBaseUrl` gibi) base URL'i kendileri okumak yerine ortak bir API client üzerinden kullanır. Böylece başka bir backend'e geçmek için endpoint component'lerini değil, sadece environment konfigürasyonunu değiştirmek yeterlidir.
 
 `src/config/env.ts` zorunlu değerleri hemen doğrular. Eksik bir değer, ilgisiz bir feature'da sonradan hata vermek yerine uygulama başlarken açık bir hata üretir.
 
-## Yeni bir ortam değişkeni ekleme
+## Yeni bir environment variable ekleme
 
-Uygulamanın yeni bir ortam değerine ihtiyacı olduğunda aşağıdaki akış izlenir. Örnek, `VITE_SUPPORT_EMAIL` adında zorunlu ve public bir destek adresi ekler.
+Uygulamanın yeni bir environment değerine ihtiyacı olduğunda aşağıdaki akış izlenir. Örnek, `VITE_SUPPORT_EMAIL` adında zorunlu ve public bir destek adresi ekler.
 
 ### 1. Değerin public olup olamayacağına karar verin
 
-`VITE_` öneki, değerin üretilen tarayıcı dosyalarında okunabilir olacağı anlamına gelir. Destek e-postası, public API adresi, analytics ölçüm ID'si veya feature flag uygun olabilir. Private API anahtarı, veritabanı parolası veya imzalama secret'ı uygun değildir.
+`VITE_` öneki, değerin üretilen tarayıcı dosyalarında okunabilir olacağı anlamına gelir. Destek e-postası, public API adresi, analytics ölçüm ID'si veya feature flag uygun olabilir. Private API key, veritabanı parolası veya signing secret uygun değildir.
 
-Değere tarayıcıda ihtiyaç yoksa frontend ortam yapısına eklenmez. Backend'de veya deploy platformunda tutulur.
+Değere tarayıcıda ihtiyaç yoksa frontend environment yapısına eklenmez. Backend'de veya deploy platformunda tutulur.
 
 ### 2. Değeri doğru `.env` dosyalarına ekleyin
 
-Değer her ortamda aynıysa `.env` dosyasına eklenir:
+Değer her environment'ta aynıysa `.env` dosyasına eklenir:
 
 ```dotenv
 VITE_SUPPORT_EMAIL=support@example.com
 ```
 
-Ortama göre değişiyorsa her mode dosyasına eklenir:
+Environment'a göre değişiyorsa her mode dosyasına eklenir:
 
 ```dotenv
 # .env.development
@@ -105,7 +105,7 @@ VITE_SUPPORT_EMAIL=support@example.com
 VITE_SUPPORT_EMAIL=test-support@example.com
 ```
 
-`.env.example` dosyasına da güvenli bir örnek değer eklenir; böylece yeni bir geliştirici ve deploy yapılandırması değişkenin varlığından haberdar olur:
+`.env.example` dosyasına da güvenli bir örnek değer eklenir; böylece yeni bir geliştirici ve deploy konfigürasyonu değişkenin varlığından haberdar olur:
 
 ```dotenv
 VITE_SUPPORT_EMAIL=support@example.com
@@ -125,9 +125,9 @@ interface ImportMetaEnv {
 }
 ```
 
-Bu tanım, yanlış yazılmış ortam anahtarlarını geliştirme sırasında yakalar. Çalışma anında değerin var olduğunu doğrulamaz; bu yüzden merkezi config katmanı yine gereklidir.
+Bu tanım, yanlış yazılmış environment key'lerini geliştirme sırasında yakalar. Çalışma anında değerin var olduğunu doğrulamaz; bu yüzden merkezi config katmanı yine gereklidir.
 
-### 4. Zorunlu anahtar listesine ekleyin
+### 4. Zorunlu key listesine ekleyin
 
 `src/config/env.ts` içindeki `RequiredEnvKey` genişletilir:
 
@@ -139,7 +139,7 @@ type RequiredEnvKey = 'VITE_APP_NAME' | 'VITE_API_BASE_URL' | 'VITE_SUPPORT_EMAI
 
 ### 5. Normalize edilmiş bir uygulama alanı açın
 
-Büyük harfli ham anahtar, `createEnvironment` içinde uygulamaya uygun bir alana eşlenir:
+Büyük harfli ham key, `createEnvironment` içinde uygulamaya uygun bir alana eşlenir:
 
 ```ts
 export function createEnvironment(source: EnvironmentSource) {
@@ -156,7 +156,7 @@ export function createEnvironment(source: EnvironmentSource) {
 
 Trim, parse, fallback davranışı ve doğrulama burada yapılır. Component'ler bu kuralları tekrarlamaz.
 
-### 6. Ortam testlerini güncelleyin
+### 6. Environment testlerini güncelleyin
 
 Yeni zorunlu ham değer `src/config/env.test.ts` içindeki `validSource` nesnesine eklenir:
 
@@ -185,11 +185,11 @@ export function SupportLink() {
 }
 ```
 
-Component'ler içinde `import.meta.env.VITE_SUPPORT_EMAIL` doğrudan okunmaz. Ham ortam erişimini `src/config/env.ts` içinde tutmak doğrulamayı tutarlı kılar ve component'leri test etmeyi kolaylaştırır.
+Component'ler içinde `import.meta.env.VITE_SUPPORT_EMAIL` doğrudan okunmaz. Ham environment erişimini `src/config/env.ts` içinde tutmak doğrulamayı tutarlı kılar ve component'leri test etmeyi kolaylaştırır.
 
 ### 8. Yeniden başlatın ve ilgili her mode'u doğrulayın
 
-Vite ortam dosyalarını process başlarken okur. Bir değer eklendikten veya değiştirildikten sonra geliştirme sunucusu yeniden başlatılır:
+Vite environment dosyalarını process başlarken okur. Bir değer eklendikten veya değiştirildikten sonra geliştirme sunucusu yeniden başlatılır:
 
 ```bash
 pnpm dev
@@ -203,25 +203,25 @@ pnpm build:development
 pnpm build:production
 ```
 
-Deploy edilen bir uygulamada aynı değişken hosting veya CI ortamında da tanımlanır. Shell ve platformun sağladığı değerler commit'lenmiş `.env` dosyalarından önceliklidir.
+Deploy edilen bir uygulamada aynı değişken hosting veya CI environment'ında da tanımlanır. Shell ve platformun sağladığı değerler commit'lenmiş `.env` dosyalarından önceliklidir.
 
 ### Değişiklik kontrol listesi
 
 | Konum                     | Sorumluluk                                                   |
 | ------------------------- | ------------------------------------------------------------ |
-| `.env` veya `.env.[mode]` | Her ortam için gerçek değeri sağlar                          |
-| `.env.example`            | Anahtarı güvenli bir örnekle belgeler                        |
+| `.env` veya `.env.[mode]` | Her environment için gerçek değeri sağlar                    |
+| `.env.example`            | Key'i güvenli bir örnekle belgeler                           |
 | `src/vite-env.d.ts`       | Ham `import.meta.env` tipini tanımlar                        |
 | `src/config/env.ts`       | Değeri doğrular, parse eder ve normalize edilmiş halini açar |
 | `src/config/env.test.ts`  | Zorunlu değerleri ve dönüşüm kurallarını test eder           |
 | Feature/component dosyası | Sadece normalize edilmiş `env` alanını okur                  |
-| CI veya hosting ayarları  | Commit'lenmeyen değeri deploy ortamında sağlar               |
+| CI veya hosting ayarları  | Commit'lenmeyen değeri deploy environment'ında sağlar        |
 
-## Feature flag ortam değerleri
+## Feature flag environment değerleri
 
-`VITE_FEATURE_ASSISTANT` ve `VITE_FEATURE_MOCK_API` gibi build-time feature flag'ler `true` veya `false` string'i olmak zorundadır. Ortam katmanı her flag'i boolean'a çevirir ve `yes` gibi belirsiz değerleri reddeder.
+`VITE_FEATURE_ASSISTANT` ve `VITE_FEATURE_MOCK_API` gibi build-time feature flag'ler `true` veya `false` string'i olmak zorundadır. Environment katmanı her flag'i boolean'a çevirir ve `yes` gibi belirsiz değerleri reddeder.
 
-Bir yetenek flag'i, o yeteneğin mock API flag'inden ayrı tutulur: biri ürün route'unun var olup olmadığına, diğeri ona hangi transport'un cevap vereceğine karar verir. Development ortamında mock API'ler açılabilir (örneğin MSW ile); production'da tarayıcı mock'lama kapalıdır. Vite `VITE_*` değerlerini build sırasında gömdüğü için bir flag'i değiştirmek geliştirme sunucusunu yeniden başlatmayı veya yeni bir deploy imajı üretmeyi gerektirir. Build-time flag bir kullanıcı tercihi değil, yapılandırmadır; bu yüzden client state store'unda veya local storage'da tutulmaz.
+Bir yetenek flag'i, o yeteneğin mock API flag'inden ayrı tutulur: biri ürün route'unun var olup olmadığına, diğeri ona hangi transport'un cevap vereceğine karar verir. Development'ta mock API'ler açılabilir (örneğin MSW ile); production'da tarayıcı mock'lama kapalıdır. Vite `VITE_*` değerlerini build sırasında gömdüğü için bir flag'i değiştirmek geliştirme sunucusunu yeniden başlatmayı veya yeni bir deploy imajı üretmeyi gerektirir. Build-time flag bir kullanıcı tercihi değil, konfigürasyondur; bu yüzden client state store'unda veya local storage'da tutulmaz.
 
 Merkezi `env` kuralının tek bilinçli istisnası HTML metadata'sıdır. Vite, `index.html` içinde doğrudan `%VITE_VARIABLE_NAME%` değişimini destekler; örneğin sayfa başlığı için `%VITE_APP_NAME%`. JavaScript ve TypeScript uygulama kodu merkezi `env` nesnesini kullanmaya devam eder.
 
@@ -233,7 +233,7 @@ Bir geliştiricinin makinesine özel bir değere ihtiyacı varsa Git'e eklenmeye
 VITE_API_BASE_URL=http://localhost:4000/api
 ```
 
-Bir ortam dosyası değiştikten sonra Vite geliştirme sunucusu yeniden başlatılır.
+Bir environment dosyası değiştikten sonra Vite geliştirme sunucusu yeniden başlatılır.
 
 ## Geliştirme sunucusu
 
@@ -243,7 +243,7 @@ Geliştirme sunucusu development mode'unu kullanır:
 pnpm dev
 ```
 
-## Ortama özel build'ler
+## Environment'a özel build'ler
 
 `.env.development` değerleriyle build almak için:
 
@@ -265,7 +265,7 @@ pnpm build
 
 Her build, Vite çıktıyı `dist/` içine üretmeden önce TypeScript proje kontrollerini çalıştırır.
 
-Vite mode'u ile `NODE_ENV` ayrı kavramlardır. `vite build --mode development`, development mode ortam değerlerini yükleyerek optimize edilmiş bir build üretir.
+Vite mode'u ile `NODE_ENV` ayrı kavramlardır. `vite build --mode development`, development mode environment değerlerini yükleyerek optimize edilmiş bir build üretir.
 
 ## Yeni bir mode ekleme
 

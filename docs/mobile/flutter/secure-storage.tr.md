@@ -1,20 +1,20 @@
-# Güvenli Depolama (token'lar, gizli bilgiler)
+# Secure Storage (token'lar, secret'lar)
 
 [🇬🇧 English](secure-storage.md) | 🇹🇷 Türkçe
 
-Uygulamalar, platformun güvenli deposu tarafından şifrelenen key/value string'ler için
+Uygulamalar, platformun secure storage'ı tarafından şifrelenen key/value string'ler için
 [`flutter_secure_storage`](https://pub.dev/packages/flutter_secure_storage) **11.x** kullanır.
 
 | Platform | Backend |
 |---|---|
-| Android | Android Keystore (RSA-OAEP anahtarı) + AES-GCM ile şifrelenmiş SharedPreferences |
+| Android | Android Keystore (RSA-OAEP key'i) + AES-GCM ile şifrelenmiş SharedPreferences |
 | iOS / macOS | Keychain |
 | Windows | DPAPI |
 | Linux | libsecret (GNOME Keyring / KWallet) |
 | Web | WebCrypto + localStorage: **deneysel, gerçekten güvenli değil** |
 
-**Küçük gizli bilgiler** için kullanılır: auth/refresh token'ları, API anahtarları, şifreleme anahtarları (ör. Hive
-için, bkz. [Hive CE ile Key-Value Depolama](hive.tr.md)). Büyük veri ya da sorgulanan veriler için kullanılmaz.
+**Küçük secret'lar** için kullanılır: auth/refresh token'ları, API key'leri, encryption key'leri (ör. Hive
+için, bkz. [Hive CE ile Key-Value Storage](hive.tr.md)). Büyük veri ya da sorgulanan veriler için kullanılmaz.
 
 ## Adımlar
 
@@ -27,8 +27,8 @@ flutter pub add flutter_secure_storage
 
 **Android**
 - `minSdk` 24 (v11). Flutter'ın varsayılanı 24'tür; değiştirilecek bir şey yoktur.
-- **Yedekler:** Auto Backup şifreli prefs'i yeni cihaza geri yükler, ama Keystore anahtarı taşınmaz →
-  `InvalidKeyException: Failed to unwrap key`. Ya yedekleme kapatılır ya da güvenli depolama dosyası backup
+- **Yedekler:** Auto Backup şifreli prefs'i yeni cihaza geri yükler, ama Keystore key'i taşınmaz →
+  `InvalidKeyException: Failed to unwrap key`. Ya yedekleme kapatılır ya da secure storage dosyası backup
   kurallarıyla yedek dışında bırakılır. Yedeklemeyi kapatmak:
   ```xml
   <application android:allowBackup="false" ...>
@@ -74,10 +74,10 @@ final all = await storage.readAll();                     // Map<String, String>
 await storage.deleteAll();
 ```
 Her şey `String`'dir; gerekirse nesneler `jsonEncode` ile yazılır. Tüm çağrılar async'tir ve `PlatformException`
-fırlatabilir (kilitli keyring, bozuk anahtar); uygulama açılışında yakalanır.
+fırlatabilir (kilitli keyring, bozuk key); uygulama açılışında yakalanır.
 
-### 4. Oturumu bir auth controller'da tut
-Login token'ı güvenli depolamada tutulur; böylece kullanıcı yeniden başlatmadan sonra da oturum açık kalır. Tüm
+### 4. Session'ı bir auth controller'da tut
+Login token'ı secure storage'da tutulur; böylece kullanıcı yeniden başlatmadan sonra da session açık kalır. Tüm
 erişim tek bir controller'ın arkasına konur (örneğin `lib/auth/auth_controller.dart`) ve testler için storage
 inject edilir:
 ```dart
@@ -147,11 +147,11 @@ final auth = AuthController();
 await auth.restore();
 expect(auth.isLoggedIn, isTrue);
 ```
-Uygulamayı ya da oturum açık bir ekranı build eden her testte mock değerler ayarlanır (örneğin router ve
+Uygulamayı ya da session'ı açık bir ekranı build eden her testte mock değerler ayarlanır (örneğin router ve
 localization testleri).
 
 ## Notlar
 - iOS Keychain kayıtları **uygulama silindiğinde de kalır**. Bu önemliyse ilk açılışta temizlenir
-  (normal depolamada bir "ilk açılış" flag'i tutulur ve yoksa `deleteAll()` çağrılır).
-- Gizli bilgiler şifrelenmeden `SharedPreferences`, Hive ya da Drift içinde tutulmaz.
-- Güvenli depolama cihazdaki duran veriyi korur; ele geçirilmiş/root'lu bir cihaza karşı korumaz.
+  (normal storage'da bir "ilk açılış" flag'i tutulur ve yoksa `deleteAll()` çağrılır).
+- Secret'lar şifrelenmeden `SharedPreferences`, Hive ya da Drift içinde tutulmaz.
+- Secure storage cihazdaki duran veriyi korur; ele geçirilmiş/root'lu bir cihaza karşı korumaz.

@@ -47,7 +47,7 @@ Sıralama kuralları:
 ❌ 2.0-rc1         ❌ 1.4.2.57            ❌ v1.4   (the core must have three parts)
 ```
 
-**1.0.0'dan önce** (`0.y.z`) sözleşme kararlı sayılmaz. İlk gerçek tüketici ona bağımlı olduğunda `1.0.0`'a geçilir.
+**1.0.0'dan önce** (`0.y.z`) sözleşme kararlı sayılmaz. İlk gerçek consumer ona bağımlı olduğunda `1.0.0`'a geçilir.
 
 **Tag'ler:** sürümler git'te `v1.4.2` olarak tag'lenir. Aynı versiyon uygulamada da gösterilir (health/info endpoint'i, hakkında ekranı, log'lar); böylece bir bug raporu tam olarak hangi koda ait olduğuyla eşleştirilebilir.
 
@@ -71,15 +71,15 @@ type(scope): description
 
 | Tür | Ne için | Versiyon etkisi |
 | --- | --- | --- |
-| `feat` | Kullanıcıya ya da API tüketicisine yeni bir özellik | MINOR |
+| `feat` | Kullanıcıya ya da API consumer'ına yeni bir özellik | MINOR |
 | `fix` | Bir bug düzeltmesi | PATCH |
 | `perf` | Davranışı değiştirmeyen bir performans iyileştirmesi | PATCH |
 | `refactor` | Ne bug düzelten ne özellik ekleyen kod değişikliği | yok |
 | `docs` | Sadece dokümantasyon | yok |
 | `test` | Test eklemek ya da düzeltmek | yok |
 | `style` | Biçim, boşluk; kodun anlamı değişmez | yok |
-| `build` | Build sistemi ya da bağımlılıklar | yok |
-| `ci` | CI yapılandırması | yok |
+| `build` | Build sistemi ya da dependency'ler | yok |
+| `ci` | CI konfigürasyonu | yok |
 | `chore` | Kaynağa ya da testlere dokunmayan diğer bakım işleri | yok |
 | `revert` | Önceki bir commit'i geri alır | geri alınan commit'e bağlı |
 

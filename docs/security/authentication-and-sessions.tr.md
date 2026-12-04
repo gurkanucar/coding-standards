@@ -1,21 +1,21 @@
-# Kimlik Doğrulama ve Oturum
+# Authentication ve Session
 
 [🇬🇧 English](authentication-and-sessions.md) | 🇹🇷 Türkçe
 
-Bu doküman, gerçek projelerin en sık canlıya taşıdığı kimlik doğrulama hatalarını anlatır: decode edilip doğrulanmayan JWT'ler, hiç ölmeyen refresh token'lar, hızlı hash'le saklanan parolalar, hangi hesabın var olduğunu sızdıran login ve reset akışları, parola değiştikten sonra yaşamaya devam eden oturumlar. Kimlik doğrulama her API'nin ön kapısıdır; buradaki tek bir hata diğer bütün kontrolleri (yetkilendirme, kiracı izolasyonu, audit log) süse çevirir. Hangi auth modelinin seçileceği (framework JWT'si ya da Logto/Keycloak/authentik) [Kimlik Doğrulama](../architecture/technology-selection/auth.tr.md) dokümanında anlatılır; bu doküman o modeli açık bırakmadan uygulamakla ilgilidir.
+Bu doküman, gerçek projelerin en sık canlıya taşıdığı authentication hatalarını anlatır: decode edilip doğrulanmayan JWT'ler, hiç ölmeyen refresh token'lar, hızlı hash'le saklanan parolalar, hangi hesabın var olduğunu sızdıran login ve reset akışları, parola değiştikten sonra yaşamaya devam eden session'lar. Authentication her API'nin ön kapısıdır; buradaki tek bir hata diğer bütün kontrolleri (authorization, tenant izolasyonu, audit log) süse çevirir. Hangi auth modelinin seçileceği (framework JWT'si ya da Logto/Keycloak/authentik) [Authentication](../architecture/technology-selection/auth.tr.md) dokümanında anlatılır; bu doküman o modeli açık bırakmadan uygulamakla ilgilidir.
 
 ## Hızlı kontrol listesi
 
 - [ ] Her JWT sabitlenmiş bir algoritmayla doğrulanır; `exp`, `iss` ve `aud` kontrol edilir. Doğrulanmamış token'dan claim okunmaz.
-- [ ] İmzalama secret'ı en az 32 rastgele byte'tır, ortam değişkeninden gelir ve hiçbir yere commit'lenmez.
+- [ ] Signing secret'ı en az 32 rastgele byte'tır, environment variable'dan gelir ve hiçbir yere commit'lenmez.
 - [ ] Parolalar Argon2id veya bcrypt ile hash'lenir; MD5/SHA-* kullanılmaz, parola şifrelenmez.
 - [ ] Access token dakikalarla yaşar; refresh token opak, hash'lenmiş saklanır, her kullanımda yenilenir ve tekrar kullanımı bütün aileyi iptal eder.
 - [ ] Login, register ve forgot-password, hesap var olsa da olmasa da aynı cevabı (ve benzer süreyi) döner.
 - [ ] Login ve reset endpoint'leri IP başına ve hesap başına rate limit'lidir.
 - [ ] Reset token'ları rastgeledir (≥ 32 byte), hash'lenmiş saklanır, tek kullanımlıktır, dakikalar içinde sona erer ve `Referer` ile sızmaz.
-- [ ] Parola değişikliği, parola sıfırlama ve logout refresh token'ları ve diğer oturumları iptal eder.
+- [ ] Parola değişikliği, parola sıfırlama ve logout refresh token'ları ve diğer session'ları iptal eder.
 - [ ] Admin ve backoffice hesapları için MFA zorunludur ve bunu sunucu zorlar; sadece "seçenek olarak sunulması" yetmez.
-- [ ] JWT payload'ı sadece yetkilendirmenin ihtiyaç duyduğunu taşır; gizli veya kişisel veri yoktur, çünkü token imzalıdır ama şifreli değildir.
+- [ ] JWT payload'ı sadece authorization'ın ihtiyaç duyduğunu taşır; gizli veya kişisel veri yoktur, çünkü token imzalıdır ama şifreli değildir.
 
 ## 1. JWT claim'lerini tam doğrulamadan okumak
 
@@ -81,7 +81,7 @@ Logto, Keycloak veya authentik kullanılıyorsa token, sağlayıcının JWKS'ine
 
 **Nasıl yakalanır:** Backend kodunda `decode(`, `jwt-decode`, `ParseUnverified` ve `algorithms` aranır. İmzası yanlış, `alg: none`, `exp`'i geçmiş, `aud`'u ve `iss`'i yabancı token'larla test yazılır; hepsi 401 almalıdır.
 
-## 2. Zayıf veya koda gömülü imzalama secret'ı
+## 2. Zayıf veya koda gömülü signing secret'ı
 
 **Hata:** HMAC secret'ı kısa bir kelimedir (`secret`, proje adı) ya da kaynak kodda sabit bir değerdir ve her ortamda aynıdır.
 
@@ -109,7 +109,7 @@ Her ortamda farklı secret kullanılır ve rotasyon planlanır (`kid` header'ı 
 
 **Hata:** Parolalar düz metin, şifrelenmiş ya da MD5, SHA-1, SHA-256 gibi hızlı bir hash'le (salt'lı veya salt'sız) saklanır.
 
-**Neden tehlikeli:** Veritabanları yedeklerden, SQL injection'dan ve yanlış yapılandırılmış dump'lardan sızar. Bir GPU saniyede milyarlarca SHA-256 tahmini dener; gerçek parolaların çoğu saatler içinde çözülür ve kullanıcılar aynı parolayı e-posta ve banka hesaplarında da kullanır. Şifreleme daha da kötüdür: key'i ele geçiren bütün parolaları bir anda ele geçirir.
+**Neden tehlikeli:** Veritabanları yedeklerden, SQL injection'dan ve yanlış konfigüre edilmiş dump'lardan sızar. Bir GPU saniyede milyarlarca SHA-256 tahmini dener; gerçek parolaların çoğu saatler içinde çözülür ve kullanıcılar aynı parolayı e-posta ve banka hesaplarında da kullanır. Şifreleme daha da kötüdür: key'i ele geçiren bütün parolaları bir anda ele geçirir.
 
 ```go
 // ❌ fast hash: cheap to brute-force even with a salt
@@ -276,13 +276,13 @@ const { rows } = await db.query(
 )
 ```
 
-Reset sayfası `Referrer-Policy: no-referrer` göndermeli ve üçüncü parti script yüklememelidir; böylece URL'deki token başka bir yere gitmez. Başarılı bir sıfırlamadan sonra kullanıcının diğer bütün reset token'ları ve oturumları iptal edilir (bkz. hata 8).
+Reset sayfası `Referrer-Policy: no-referrer` göndermeli ve üçüncü parti script yüklememelidir; böylece URL'deki token başka bir yere gitmez. Başarılı bir sıfırlamadan sonra kullanıcının diğer bütün reset token'ları ve session'ları iptal edilir (bkz. hata 8).
 
 **Nasıl yakalanır:** Token'ın nasıl üretildiği gözden geçirilir (sadece `crypto.randomBytes`, `crypto/rand`, `SecureRandom`). Test: token iki kez kullanılır, süresi dolduktan sonra kullanılır, iki token istenip eskisi kullanılır.
 
-## 8. Parola değişikliği ve logout'ta oturumların iptal edilmemesi
+## 8. Parola değişikliği ve logout'ta session'ların iptal edilmemesi
 
-**Hata:** Logout sadece istemcideki token'ı siler; parolayı değiştirmek veya sıfırlamak mevcut refresh token'ları ve oturumları geçerli bırakır.
+**Hata:** Logout sadece istemcideki token'ı siler; parolayı değiştirmek veya sıfırlamak mevcut refresh token'ları ve session'ları geçerli bırakır.
 
 **Neden tehlikeli:** Kullanıcı parolasını tam da başkasının erişimi olduğundan şüphelendiği için değiştirir. Saldırganın refresh token'ı hâlâ çalışıyorsa parola değişikliği hiçbir işe yaramaz. Sadece istemcide yapılan bir "logout", çalınmış bir kopyada çalışan bir token bırakır.
 
@@ -338,7 +338,7 @@ app.use('/admin/*', requireRole('admin'), async (c, next) => {
 })
 ```
 
-Keycloak, authentik veya Logto'da admin grubu ya da realm'i için MFA (TOTP veya WebAuthn/passkey) sağlayıcı tarafında zorunlu yapılır; ayrıca ortaya çıkan claim (`amr` veya `acr`) API'de de kontrol edilir, böylece yanlış yapılandırılmış bir akış bunu atlatamaz. Admin'ler için phishing'e dayanıklı faktörler (WebAuthn) tercih edilir; mümkünse SMS'ten kaçınılır.
+Keycloak, authentik veya Logto'da admin grubu ya da realm'i için MFA (TOTP veya WebAuthn/passkey) sağlayıcı tarafında zorunlu yapılır; ayrıca ortaya çıkan claim (`amr` veya `acr`) API'de de kontrol edilir, böylece yanlış konfigüre edilmiş bir akış bunu atlatamaz. Admin'ler için phishing'e dayanıklı faktörler (WebAuthn) tercih edilir; mümkünse SMS'ten kaçınılır.
 
 **Nasıl yakalanır:** Başka kullanıcıların verisini okuyabilen veya konfigürasyonu değiştirebilen her rol listelenir ve her birinin MFA gerektirdiği doğrulanır. MFA claim'i olmayan bir admin token'ının 403 aldığı test edilir.
 

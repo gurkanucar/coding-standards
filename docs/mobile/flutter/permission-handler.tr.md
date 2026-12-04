@@ -37,7 +37,7 @@ Manifest'te olmayan bir permission dialog göstermeden her zaman `denied` döner
 `permission_handler_android` 14.1 **`compileSdk = 37`** ile derlenir. Android build'i hata verirse
 [Sorun giderme](#sorun-giderme) bölümüne bakılır.
 
-### 3. iOS: Info.plist anahtarları + permission'ları native kodda aç
+### 3. iOS: Info.plist key'leri + permission'ları native kodda aç
 İstenen her permission için `ios/Runner/Info.plist` içinde bir kullanım açıklaması gerekir:
 ```xml
 <key>NSCameraUsageDescription</key>
@@ -53,7 +53,7 @@ Kullanılmayan permission'lar derlemeden çıkarılır (App Store, kullanım aç
 uygulamaları reddeder). Nasıl açılacakları iOS dependency yöneticisine bağlıdır:
 
 **Swift Package Manager** (yeni Flutter projelerinde varsayılan): permission'lar yukarıdaki Info.plist
-anahtarlarından otomatik açılır. `notification` varsayılan olarak açıktır. Anahtarlar değiştikten sonra
+key'lerinden otomatik açılır. `notification` varsayılan olarak açıktır. Key'ler değiştikten sonra
 `rm -rf ~/Library/Developer/Xcode/DerivedData` çalıştırılır ve yeniden build alınır. Xcode.app'ten build alırken
 plist bulunamayabilir; bu durumda
 `launchctl setenv PERMISSION_HANDLER_INFO_PLIST /absolute/path/ios/Runner/Info.plist` çalıştırılır.
@@ -172,7 +172,7 @@ ya da bir import prefix'i kullanılır.
 | Sorun | Çözüm |
 |---|---|
 | Her zaman `denied`, dialog yok (Android) | Permission `AndroidManifest.xml` içinde eksik |
-| Her zaman `denied`, dialog yok (iOS) | Info.plist anahtarı eksik, ya da Podfile macro'ları eksik (CocoaPods) / DerivedData eski (SwiftPM) |
+| Her zaman `denied`, dialog yok (iOS) | Info.plist key'i eksik, ya da Podfile macro'ları eksik (CocoaPods) / DerivedData eski (SwiftPM) |
 | `Dependency 'permission_handler_android' requires compileSdk 37` / "compileSdk of at least 37" | **Android SDK Platform 37** kurulur (Android Studio → SDK Manager) ve `android/app/build.gradle.kts` içinde `compileSdk = 37` ayarlanır |
 | macOS/Linux'ta `MissingPluginException` | Desteklenmiyor; platforma göre korunur |
 | Android 13+'da fotoğraflar reddediliyor | `storage` değil, `Permission.photos` + `READ_MEDIA_IMAGES` kullanılır |

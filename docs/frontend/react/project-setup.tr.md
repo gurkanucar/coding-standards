@@ -18,7 +18,7 @@ pnpm --version
 
 Ekibin kullandığı Node.js versiyonu sabitlenir (örneğin `.nvmrc` dosyası veya `package.json` içindeki `engines` alanı ile). Böylece her geliştirici ve her CI runner'ı aynı runtime ile çalışır.
 
-## 1. Proje dizinini oluşturun
+## 1. Proje klasörünü oluşturun
 
 ```bash
 mkdir my-app
@@ -27,7 +27,7 @@ cd my-app
 
 ## 2. React ve TypeScript iskeletini oluşturun
 
-Resmi Vite proje oluşturucusunu mevcut dizinde çalıştırın:
+Resmi Vite proje oluşturucusunu mevcut klasörde çalıştırın:
 
 ```bash
 pnpm create vite@latest . --template react-ts --no-interactive
@@ -36,17 +36,17 @@ pnpm create vite@latest . --template react-ts --no-interactive
 Seçeneklerin anlamı:
 
 - `vite@latest`, yayımlanmış en güncel Vite proje oluşturucusunu kullanır.
-- `.`, projeyi mevcut dizinde oluşturur.
+- `.`, projeyi mevcut klasörde oluşturur.
 - `--template react-ts`, React ve TypeScript şablonunu seçer.
 - `--no-interactive`, komutu soru sormadan ve tekrarlanabilir şekilde çalıştırır.
 
-## 3. Bağımlılıkları kurun
+## 3. Dependency'leri kurun
 
 ```bash
 pnpm install
 ```
 
-Bu komut `pnpm-lock.yaml` dosyasını oluşturur. Bu dosya commit'lenir; böylece her ortam aynı bağımlılık versiyonlarını çözer.
+Bu komut `pnpm-lock.yaml` dosyasını oluşturur. Bu dosya commit'lenir; böylece her environment aynı dependency versiyonlarını çözer.
 
 ## 4. Geliştirme sunucusunu başlatın
 

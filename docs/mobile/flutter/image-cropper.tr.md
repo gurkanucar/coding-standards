@@ -84,7 +84,7 @@ final bytes = await cropped.readAsBytes();
   `CropAspectRatioPresetData` implement edilir.
 - **Daire kırpma** yalnızca üst katmanı değiştirir; dosya yine kare bir görseldir. Gösterirken kırpılır
   (`ClipOval` / `CircleAvatar`).
-- **Geçici çıktı:** sonuç cache/tmp dizinindedir; kopyalanır ya da yüklenir.
+- **Geçici çıktı:** sonuç cache/tmp klasöründedir; kopyalanır ya da yüklenir.
 - **BuildContext:** `WebUiSettings(context:)` bir context ister; bu yüzden `mounted` kontrolü ile `cropImage`
   arasında hiçbir şey `await` edilmez (lint: `use_build_context_synchronously`).
 
