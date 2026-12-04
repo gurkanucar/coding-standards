@@ -289,7 +289,7 @@ Content-Type: application/problem+json
   "instance": "/orders",
   "traceId": "01JD3K9Z6Q2W8",
   "errors": [
-    { "field": "items[0].quantity", "code": "OUT_OF_RANGE", "message": "Adet 1 ile 999 arasında olmalı.", "params": { "min": 1, "max": 999 } },
+    { "field": "items[0].quantity", "code": "OUT_OF_RANGE", "message": "Adet 1 ile 999 arasında olmalı." },
     { "field": "deliveryDate", "code": "DATE_IN_PAST", "message": "Teslim tarihi geçmişte olamaz." }
   ]
 }
@@ -304,7 +304,7 @@ Content-Type: application/problem+json
 | `detail` | Hayır | Bu olaya özel açıklama. |
 | `instance` | Hayır | Hatanın oluştuğu istek yolu. |
 | `traceId` | Evet | Loglarda aynı isteği bulmak için. `X-Request-Id` header'ı ile aynıdır. |
-| `errors[]` | Hayır | Alan bazlı hatalar: `field` (JSON yolu), `code`, `message` ve isteğe bağlı `params` (bölüm 9). |
+| `errors[]` | Hayır | Alan bazlı hatalar: `field` (JSON yolu), `code` ve `message` (bölüm 9). |
 
 **Bir hata, dört ayrı örnek:**
 
@@ -608,7 +608,7 @@ Kullanıcı arayüzde dili değiştirdiğinde istemci hem header'ı değiştirir
 
 | Çevrilir | Çevrilmez |
 | --- | --- |
-| Hatalardaki `title`, `detail`, `errors[].message` | `code`, `field`, `params` |
+| Hatalardaki `title`, `detail`, `errors[].message` | `code`, `field` |
 | `meta.notice.message` | Enum değerleri (`"CONFIRMED"`) |
 | Sunucunun ürettiği içerik (export dosyası, e-posta, PDF) | Alan adları, ID'ler, tarih ve sayı değerleri |
 | Kullanıcının girdiği çok dilli içerik (aşağıda) | Kullanıcının girdiği tek dilli içerik (sipariş notu, yorum) |
@@ -752,24 +752,24 @@ Bazı kurallar tek bir alana değil, birkaç alanın birlikte durumuna bağlıd�
 
 ### Alan hata kodları
 
-Alan hataları da sabit kodlar taşır. Sınır değerleri `params` içinde döner; böylece istemci mesajı kendi dilinde üretebilir ("En az {min} karakter olmalı").
+Alan hataları da sabit kodlar taşır. Bir hata sadece `field`, `code` ve `message`'dan oluşur: mesajı sunucu request'in dilinde yazar, istemci olduğu gibi gösterir ve `code`'u sadece kodda tepki vermesi gerektiğinde kullanır. Sınır değerleri ayrıca gönderilmez; mesaj zaten söyler ("Ad soyad en az 2 karakter olmalı.").
 
-| code | Anlamı | params |
-| --- | --- | --- |
-| `REQUIRED` | Zorunlu alan gelmedi, `null` geldi ya da kırpıldıktan sonra boş kaldı | |
-| `INVALID_TYPE` | Tip yanlış (sayı yerine metin, tam sayı yerine ondalık) | `expected` |
-| `TOO_SHORT` / `TOO_LONG` | String uzunluğu sınırın dışında | `min` / `max` |
-| `OUT_OF_RANGE` | Sayı veya tarih izin verilen aralığın dışında | `min`, `max` |
-| `INVALID_FORMAT` | Format veya regex uymuyor | `format` ya da `pattern` |
-| `INVALID_CHECKSUM` | Biçim doğru ama kontrol hanesi yanlış (TCKN, IBAN) | |
-| `INVALID_SCALE` | Ondalık hane sayısı fazla | `maxScale` |
-| `INVALID_ENUM` | Tanımlı olmayan değer | `allowed` |
-| `TOO_FEW_ITEMS` / `TOO_MANY_ITEMS` | Dizideki eleman sayısı sınırın dışında | `min` / `max` |
-| `DUPLICATE_ITEM` | Dizide tekrar eden eleman | |
-| `UNKNOWN_FIELD` | Şemada olmayan alan | |
-| `MUST_BE_AFTER` / `MUST_BE_AFTER_OR_EQUAL` | Alanlar arası sıra kuralı | `other` |
-| `MUST_BE_NULL` | Bu koşulda gönderilmemesi gereken alan | |
-| `NOT_FOUND` | Referans verilen kayıt yok ya da kullanıcı onu göremiyor | |
+| code | Anlamı |
+| --- | --- |
+| `REQUIRED` | Zorunlu alan gelmedi, `null` geldi ya da kırpıldıktan sonra boş kaldı |
+| `INVALID_TYPE` | Tip yanlış (sayı yerine metin, tam sayı yerine ondalık) |
+| `TOO_SHORT` / `TOO_LONG` | String uzunluğu sınırın dışında |
+| `OUT_OF_RANGE` | Sayı veya tarih izin verilen aralığın dışında |
+| `INVALID_FORMAT` | Format veya regex uymuyor |
+| `INVALID_CHECKSUM` | Biçim doğru ama kontrol hanesi yanlış (TCKN, IBAN) |
+| `INVALID_SCALE` | Ondalık hane sayısı fazla |
+| `INVALID_ENUM` | Tanımlı olmayan değer |
+| `TOO_FEW_ITEMS` / `TOO_MANY_ITEMS` | Dizideki eleman sayısı sınırın dışında |
+| `DUPLICATE_ITEM` | Dizide tekrar eden eleman |
+| `UNKNOWN_FIELD` | Şemada olmayan alan |
+| `MUST_BE_AFTER` / `MUST_BE_AFTER_OR_EQUAL` | Alanlar arası sıra kuralı |
+| `MUST_BE_NULL` | Bu koşulda gönderilmemesi gereken alan |
+| `NOT_FOUND` | Referans verilen kayıt yok ya da kullanıcı onu göremiyor |
 
 Genel kod yeterince açık değilse daha anlamlı bir kod kullanılabilir (`DATE_IN_PAST`, `UNDERAGE`). Yeni kodlar da hata kataloğuna eklenir.
 
@@ -806,20 +806,14 @@ Content-Type: application/problem+json
   "detail": "9 alan geçersiz.",
   "traceId": "01JD4A2B7N5X3",
   "errors": [
-    { "field": "fullName", "code": "TOO_SHORT", "message": "Ad soyad en az 2 karakter olmalı.",
-      "params": { "min": 2 } },
-    { "field": "email", "code": "INVALID_FORMAT", "message": "Geçerli bir e-posta adresi girin.",
-      "params": { "format": "email" } },
-    { "field": "phone", "code": "INVALID_FORMAT", "message": "Telefon ülke koduyla girilmeli (+90...).",
-      "params": { "format": "e164" } },
-    { "field": "birthDate", "code": "UNDERAGE", "message": "18 yaşından küçükler kayıt olamaz.",
-      "params": { "max": "2008-12-04" } },
+    { "field": "fullName", "code": "TOO_SHORT", "message": "Ad soyad en az 2 karakter olmalı." },
+    { "field": "email", "code": "INVALID_FORMAT", "message": "Geçerli bir e-posta adresi girin." },
+    { "field": "phone", "code": "INVALID_FORMAT", "message": "Telefon ülke koduyla girilmeli (+90...)." },
+    { "field": "birthDate", "code": "UNDERAGE", "message": "18 yaşından küçükler kayıt olamaz." },
     { "field": "taxNumber", "code": "INVALID_CHECKSUM", "message": "T.C. kimlik numarası geçersiz." },
-    { "field": "segment", "code": "INVALID_ENUM", "message": "Geçersiz segment.",
-      "params": { "allowed": ["STANDARD", "SILVER", "GOLD"] } },
+    { "field": "segment", "code": "INVALID_ENUM", "message": "Geçersiz segment." },
     { "field": "addresses[0].line1", "code": "REQUIRED", "message": "Adres satırı zorunlu." },
-    { "field": "addresses[0].postalCode", "code": "INVALID_FORMAT", "message": "Posta kodu 5 haneli olmalı.",
-      "params": { "pattern": "^[0-9]{5}$" } },
+    { "field": "addresses[0].postalCode", "code": "INVALID_FORMAT", "message": "Posta kodu 5 haneli olmalı." },
     { "field": "role", "code": "UNKNOWN_FIELD", "message": "Bu alan kabul edilmiyor." }
   ]
 }
@@ -853,8 +847,8 @@ Content-Type: application/problem+json
   "code": "MALFORMED_REQUEST",
   "traceId": "01JD4A9F2Q8L1",
   "errors": [
-    { "field": "customerId", "code": "INVALID_TYPE", "message": "Sayı olmalı.", "params": { "expected": "integer" } },
-    { "field": "items[0].quantity", "code": "INVALID_TYPE", "message": "Tam sayı olmalı.", "params": { "expected": "integer" } }
+    { "field": "customerId", "code": "INVALID_TYPE", "message": "Sayı olmalı." },
+    { "field": "items[0].quantity", "code": "INVALID_TYPE", "message": "Tam sayı olmalı." }
   ]
 }
 ```
@@ -1673,7 +1667,7 @@ Content-Type: application/problem+json
   "code": "VALIDATION_FAILED",
   "traceId": "01JD3P1C6V3H8",
   "errors": [
-    { "field": "items", "code": "TOO_FEW_ITEMS", "message": "En az bir ürün eklenmeli.", "params": { "min": 1 } },
+    { "field": "items", "code": "TOO_FEW_ITEMS", "message": "En az bir ürün eklenmeli." },
     { "field": "deliveryDate", "code": "DATE_IN_PAST", "message": "Teslim tarihi geçmişte olamaz." }
   ]
 }
