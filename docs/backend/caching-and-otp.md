@@ -44,6 +44,19 @@ Cache DTOs, not JPA entities: an entity carries lazy proxies and is tied to a se
 
 **Why:** Cache invalidation is the hardest part of caching. A user who changes something and still sees the old value for ten minutes reports a bug, and nobody can reproduce it after the TTL expires.
 
+```mermaid
+flowchart LR
+    R["listCategories(tenantId)"] --> Q{"product-categories<br/>key = tenantId<br/>in cache?"}
+    Q -->|hit| H["return DTOs"]
+    Q -->|miss| DB["categoryRepo.findByTenantId"]
+    DB --> P["store in cache, TTL 10m"]
+    P --> H
+    W["renameCategory(tenantId, ...)"] --> U["update the row"]
+    U --> E["@CacheEvict key = tenantId"]
+    O["other write paths:<br/>bulk import, admin screen, scheduled job"] -->|"must evict too"| E
+    E -.->|"next read is a miss"| Q
+```
+
 ```java
 @CacheEvict(cacheNames = "product-categories", key = "#tenantId")
 @Transactional
@@ -132,6 +145,33 @@ If the database can express the rule (a unique constraint, `SELECT ... FOR UPDAT
 - **Multi-instance:** Redis is the single source of truth, and each write is one atomic operation.
 - **Resend cooldown** is a separate marker key (`otpv2:cd:...`) that dies with its own TTL (section 4).
 - Because the channel is part of the key, `/otp/v2/verify` also requires `sendingChannel`.
+
+Issue and verify, end to end:
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant O as OTP service
+    participant R as Redis
+    participant D as OtpSender dispatcher
+    C->>O: issue(type, channel, destination)
+    O->>R: SET otpv2:cd:... NX with resendCooldown TTL
+    alt cooldown key already exists
+        O-->>C: OtpCooldownException (429)
+    else first request
+        O->>R: MULTI/EXEC hash with code + EXPIRE ttl
+        O->>D: send(channel, destination, code)
+    end
+    C->>O: verify(type, channel, destination, submitted)
+    O->>R: INCR otpv2:rl:destination (rate limit, section 7)
+    O->>R: HGET key code
+    alt missing, expired or wrong
+        O-->>C: OtpInvalidException
+    else correct code
+        O->>R: DEL key
+        Note over O,R: only the caller whose DEL deleted the key succeeds
+    end
+```
 
 ```java
 public void issue(OtpType type, Channel channel, String destination) {

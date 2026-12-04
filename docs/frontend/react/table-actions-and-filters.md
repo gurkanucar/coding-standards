@@ -91,6 +91,24 @@ const minViews = useDebouncedFilter(values.minViews, (value) =>
 
 `useDebouncedFilter` keeps the typed value locally so the input stays responsive, and delays only the commit that changes the URL. It also watches the committed value, so the control still follows the back button and "Clear filters", which change the URL from outside the control.
 
+```mermaid
+sequenceDiagram
+    participant R as Reader
+    participant I as Typed filter input
+    participant D as useDebouncedFilter
+    participant U as URL
+    participant Q as TanStack Query
+    participant S as Server
+    R->>I: types 5, 50, 500
+    I->>D: every keystroke
+    D-->>I: local value, input stays responsive
+    Note over D: waits FILTER_DEBOUNCE_MS
+    D->>U: one commit: minViews=500
+    U->>Q: new filters
+    Q->>S: one request for 500
+    U-->>D: back button or Clear filters changes the committed value
+```
+
 Discrete filters (a select, a date range) commit immediately, because there is no partially typed state to wait for. Define the delay once (for example `FILTER_DEBOUNCE_MS`), so every typed filter in the application waits the same amount of time.
 
 ## StrictMode does not duplicate mutations

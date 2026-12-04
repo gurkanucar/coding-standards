@@ -64,6 +64,28 @@ Server, package.json `imports` alias'larını kullanır: `#platform/*` `src/plat
 
 `PATCH /api/v1/todos/:id` isteğinin contract'tan ekrana kadar izlediği yol.
 
+```mermaid
+sequenceDiagram
+  participant W as Web istemcisi (hc, AppType)
+  participant RT as todos.routes.ts
+  participant UC as todo use cases
+  participant RP as todosRepo
+  participant EV as deps.events
+  W->>RT: PATCH /api/v1/todos/:id
+  RT->>RT: zValidator(UpdateTodoRequest)
+  RT->>UC: update(actor, id, input)
+  UC->>RP: findInOrg(orgId, id)
+  UC->>UC: canUpdateTodo(actor, current)
+  critical withTransaction
+    UC->>RP: update(orgId, id, version, patch)
+    UC->>EV: publish todo.completed (sadece tamamlandı durumuna geçtiyse)
+  option version uyuşmazlığı
+    RP-->>UC: undefined, yani ConflictError (409)
+  end
+  UC-->>RT: güncellenen todo
+  RT-->>W: 200, toTodoDto(todo) ile
+```
+
 1. **Contract.** Aynı isimde bir Zod sabiti ve bir tip. Özel mesaj yok: mesajları web uygulaması yerelleştirir.
 
 ```ts

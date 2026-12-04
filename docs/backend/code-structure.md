@@ -28,6 +28,16 @@ Every request goes through three layers, and each layer has one job:
 
 **Why:** When business logic sits in the service layer, the same rule is applied whether the call comes from a controller, a scheduler or a message consumer. A rule hidden in a controller is skipped the first time a job calls the service directly.
 
+```mermaid
+flowchart LR
+    HTTP["HTTP request"] --> C["OrderController<br/>parse, validate DTO"]
+    C --> S["OrderService<br/>business rules, @Transactional"]
+    SCH["Scheduler"] --> S
+    MQ["Message consumer"] --> S
+    S --> R["OrderRepository<br/>read and write data"]
+    R --> DB[("Database")]
+```
+
 ```java
 @RestController
 @RequestMapping("/orders")
@@ -127,6 +137,22 @@ ProblemDetail handleUnexpected(Exception ex) {
 ## 5. Two-step confirmation for irreversible operations
 
 Operations that cannot be undone (hard delete, bulk update, bulk cancel, purging data) are never executed by a single request. The first step shows what will happen; the second step executes it with an explicit confirmation.
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant API
+    U->>API: POST /orders/bulk-cancel/preview (filter)
+    API-->>U: 200 OK, affectedCount + confirmationToken
+    Note over U: reviews the impact
+    U->>API: POST /orders/bulk-cancel (confirmationToken, reason)
+    API->>API: token short-lived, same user, same parameters?
+    alt token valid and affected set unchanged
+        API-->>U: bulk cancel is executed
+    else other user or filter, expired, or set changed
+        API-->>U: rejected, preview again
+    end
+```
 
 A common shape is preview, then confirm:
 

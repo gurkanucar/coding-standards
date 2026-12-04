@@ -200,6 +200,19 @@ GoRoute(
 ),
 ```
 
+In the fixed version, link parameters are checked and actions only open a screen:
+
+```mermaid
+flowchart TD
+    L["Incoming deep link"] --> R{"Route"}
+    R -- "/open" --> C{"url is https and<br/>host in _allowedHosts?"}
+    C -- yes --> W["WebViewPage(url)"]
+    C -- no --> H["/home"]
+    R -- "/transfer" --> T["TransferPage(prefillTo)"]
+    T --> U["User reviews and confirms"]
+    U --> S["Server re-checks everything"]
+```
+
 ```dart
 // ✅ validate parameters, allowlist hosts, and turn actions into a confirmation screen
 const _allowedHosts = {'example.com', 'help.example.com'};

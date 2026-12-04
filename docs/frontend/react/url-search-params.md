@@ -51,6 +51,15 @@ A detail page opened from a row carries the list's query string in the navigatio
 
 List pages read values through React Router's `useSearchParams`. Do not keep a second `page` state in `useState`:
 
+```mermaid
+flowchart LR
+    C["Search, filter, sort or page control"] -->|"setSearchParams"| U["URL search params"]
+    U -->|"useSearchParams"| F["API filter object<br/>limit, skip, filters, sort"]
+    F --> K["PRODUCT_QUERY_KEYS.list(filters)"]
+    K --> R["API request"]
+    U -.->|"read back"| C
+```
+
 ```ts
 const [searchParams, setSearchParams] = useSearchParams()
 const pageParam = Number(searchParams.get('page'))

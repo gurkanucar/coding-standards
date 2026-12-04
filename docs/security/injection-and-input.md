@@ -177,6 +177,21 @@ app.post('/avatars', async (c) => {
 })
 ```
 
+The safe handler runs each upload through these checks in order:
+
+```mermaid
+flowchart LR
+    U["POST /avatars"] --> B{"bodyLimit<br/>2 MB"}
+    B -- "too large" --> X["Rejected"]
+    B --> F{"file is a File?"}
+    F -- no --> E400["400 FILE_REQUIRED"]
+    F -- yes --> T{"fileTypeFromBuffer<br/>in ALLOWED?"}
+    T -- no --> E415["415 UNSUPPORTED_FILE_TYPE"]
+    T -- yes --> K["Key: avatars/randomUUID.ext"]
+    K --> S["storage.put (private)"]
+    S --> OK["201 with id"]
+```
+
 ```ts
 // ✅ size limit, type by content, random key, private storage
 import { bodyLimit } from 'hono/body-limit'

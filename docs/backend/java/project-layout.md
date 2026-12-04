@@ -73,6 +73,21 @@ src/test/java/com/example/app/
 
 ## Request flow
 
+The steps below, in one picture:
+
+```mermaid
+flowchart LR
+  C["Client"] --> J["JwtFilter + TenantContext"]
+  J --> Ctl["AreaController<br/>@PreAuthorize, @Valid"]
+  Ctl --> U["CreateAreaUseCase<br/>@Transactional"]
+  U --> F["AreaFinder"]
+  U --> R["AreaRepository"]
+  F --> R
+  R --> DB[("Database")]
+  U -.->|"BusinessException"| H["GlobalExceptionHandler"]
+  H -.->|"problem+json"| C
+```
+
 1. `JwtFilter` (infra.security) authenticates the request; `TenantContext` resolves the current workspace from the token (and, for roles allowed to switch, from `X-Workspace-Id`, verified against the token).
 2. The controller checks the role with `@PreAuthorize`, validates the request DTO, calls exactly one use case and wraps the result.
 
@@ -211,6 +226,20 @@ public UserRef requireWaiter(UUID userId) {
 **References across features are ids.** An entity stores `UUID waiterId` or a join table of ids (`@ElementCollection Set<UUID> waiterIds`), not `@ManyToOne User`. Relations inside one feature (receipt → receipt items) stay normal JPA relations.
 
 **Side effects across features go through events in the outbox.** Instead of one use case deleting rows from a dozen other features, the owner writes an event in the same transaction; each feature cleans up its own data. The relay in `infra/outbox` reads unpublished rows and dispatches them with `ApplicationEventPublisher`; handlers are idempotent. Details: [Async Jobs, Schedulers and Messaging](../async-jobs-and-messaging.md).
+
+```mermaid
+sequenceDiagram
+  participant D as DeleteWorkspaceUseCase
+  participant OB as outbox table
+  participant RL as infra/outbox relay
+  participant L as AreaWorkspaceDeletedListener
+  Note over D,OB: one transaction
+  D->>D: workspace.markDeleted()
+  D->>OB: save OutboxMessage(WorkspaceDeleted)
+  RL->>OB: read unpublished rows
+  RL->>L: dispatch WorkspaceDeleted via ApplicationEventPublisher
+  L->>L: areaRepository.deleteByWorkspaceId (idempotent)
+```
 
 ```java
 // domain/workspace/usecase/DeleteWorkspaceUseCase.java

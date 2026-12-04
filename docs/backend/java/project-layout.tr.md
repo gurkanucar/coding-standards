@@ -73,6 +73,21 @@ src/test/java/com/example/app/
 
 ## İstek akışı
 
+Aşağıdaki adımların tek resimde özeti:
+
+```mermaid
+flowchart LR
+  C["İstemci"] --> J["JwtFilter + TenantContext"]
+  J --> Ctl["AreaController<br/>@PreAuthorize, @Valid"]
+  Ctl --> U["CreateAreaUseCase<br/>@Transactional"]
+  U --> F["AreaFinder"]
+  U --> R["AreaRepository"]
+  F --> R
+  R --> DB[("Veritabanı")]
+  U -.->|"BusinessException"| H["GlobalExceptionHandler"]
+  H -.->|"problem+json"| C
+```
+
 1. `JwtFilter` (infra.security) isteği doğrular; `TenantContext` geçerli workspace'i token'dan çözer (workspace değiştirmesine izin verilen roller için `X-Workspace-Id` header'ından, yine token'a göre doğrulanarak).
 2. Controller rolü `@PreAuthorize` ile kontrol eder, request DTO'sunu doğrular, tam olarak bir use case çağırır ve sonucu sarar.
 
@@ -211,6 +226,20 @@ public UserRef requireWaiter(UUID userId) {
 **Feature'lar arası referanslar ID'dir.** Entity `@ManyToOne User` değil, `UUID waiterId` ya da ID'lerden oluşan bir ara tablo (`@ElementCollection Set<UUID> waiterIds`) tutar. Tek bir feature içindeki ilişkiler (fiş → fiş kalemleri) normal JPA ilişkisi olarak kalır.
 
 **Feature'lar arası yan etkiler outbox'taki event'ler üzerinden gider.** Bir use case'in on iki farklı feature'dan satır silmesi yerine, sahibi olan feature aynı transaction içinde bir event yazar; her feature kendi verisini temizler. `infra/outbox` içindeki relay publish edilmemiş satırları okur ve `ApplicationEventPublisher` ile dağıtır; handler'lar idempotent'tir. Detaylar: [Asenkron İşler, Scheduler ve Mesajlaşma](../async-jobs-and-messaging.tr.md).
+
+```mermaid
+sequenceDiagram
+  participant D as DeleteWorkspaceUseCase
+  participant OB as outbox tablosu
+  participant RL as infra/outbox relay
+  participant L as AreaWorkspaceDeletedListener
+  Note over D,OB: tek transaction
+  D->>D: workspace.markDeleted()
+  D->>OB: OutboxMessage(WorkspaceDeleted) kaydet
+  RL->>OB: publish edilmemiş satırları oku
+  RL->>L: WorkspaceDeleted'ı ApplicationEventPublisher ile dağıt
+  L->>L: areaRepository.deleteByWorkspaceId (idempotent)
+```
 
 ```java
 // domain/workspace/usecase/DeleteWorkspaceUseCase.java

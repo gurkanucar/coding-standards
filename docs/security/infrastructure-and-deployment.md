@@ -47,6 +47,17 @@ services:
       - "6379:6379"   # no password either
 ```
 
+In the fixed setup, only the app is reachable; the data services sit on an internal network:
+
+```mermaid
+flowchart LR
+    I["Internet"] -- "web network" --> A["api"]
+    A -- "backend network" --> PG["postgres"]
+    A -- "backend network" --> R["redis"]
+    I -. "no published ports" .-x PG
+    I -. "no published ports" .-x R
+```
+
 ```yaml
 # ✅ no published ports; the app reaches them by service name on a private network
 services:
@@ -266,6 +277,21 @@ a dump that does not load.
 ```bash
 # ❌ same disk, plain text, no retention, never verified
 pg_dump "$DATABASE_URL" > /var/backups/db.sql
+```
+
+A backup leaves the server encrypted, and a scheduled job proves it can be restored:
+
+```mermaid
+flowchart LR
+    subgraph prod["Production server"]
+        D["pg_dump --format=custom"] --> E["age -r (public key)"]
+    end
+    E --> S3[("S3 bucket<br/>write, no delete")]
+    subgraph test["Scheduled restore test"]
+        X["age -d (key not on prod)"] --> R["pg_restore into<br/>throwaway database"]
+        R --> Q["Sanity query"]
+    end
+    S3 --> X
 ```
 
 ```bash

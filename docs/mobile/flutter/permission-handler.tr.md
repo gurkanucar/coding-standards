@@ -155,6 +155,25 @@ static List<Permission> get permissions => [
 3. Her status ele alınır; asla `granted` varsayılmaz.
 4. Uygulama öne geldiğinde tekrar kontrol edilir; kullanıcı permission'ları her an geri alabilir.
 
+Bir araya getirildiğinde, bağlam içinde yapılan bir istek şu akışı izler:
+
+```mermaid
+flowchart TD
+    T["Kullanıcı Fotoğraf çek'e dokunur"] --> S["Permission.camera.status"]
+    S --> G{"status"}
+    G -- granted --> U["Kamera kullanılır"]
+    G -- denied --> R{"shouldShowRequestRationale?<br/>(Android)"}
+    R -- evet --> E["Önce açıklama yapılır"]
+    E --> Q["request()"]
+    R -- hayır --> Q
+    Q -- granted --> U
+    Q -- denied --> D["denied: tekrar sorulabilir"]
+    Q -- permanentlyDenied --> O["openAppSettings()"]
+    G -- permanentlyDenied --> O
+    O --> A["onResume: status tekrar kontrol edilir"]
+    A --> S
+```
+
 ## app_settings ile isim çakışması
 İki package da "uygulama ayarlarını açabilir": permission_handler top-level bir `openAppSettings()` export eder,
 app_settings ise `AppSettings.openAppSettings()` (static) kullanır; çakışma yoktur. Başka bir package da top-level

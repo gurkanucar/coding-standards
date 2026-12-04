@@ -247,6 +247,25 @@ Two users editing the same record must not silently overwrite each other. Use on
 - **Optimistic locking** for "edit this record": add a `@Version` column. An update with a stale version fails with `OptimisticLockException`, mapped to `412` (the API side with `ETag`/`If-Match` is in section 10 of the [REST API Design Guide](../api/rest/rest-api-design.md)).
 - **Unique constraint** for "this must exist only once" (one report per lesson, one enrollment per student and course). The database enforces it even across instances; catch the violation and treat it as "already done".
 
+```mermaid
+sequenceDiagram
+    participant A as User A
+    participant B as User B
+    participant S as Service
+    participant DB as Database
+    A->>S: read Order
+    S-->>A: version 1
+    B->>S: read Order
+    S-->>B: version 1
+    A->>S: save changes
+    S->>DB: UPDATE ... WHERE id = ? AND version = 1
+    DB-->>S: 1 row, version becomes 2
+    B->>S: save changes (still version 1)
+    S->>DB: UPDATE ... WHERE id = ? AND version = 1
+    DB-->>S: 0 rows
+    S-->>B: OptimisticLockException → 412
+```
+
 ```java
 @Entity
 class Order {

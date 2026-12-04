@@ -85,6 +85,22 @@ Graceful shutdown ile uygulama:
 3. Scheduler'ları ve consumer'ları durdurur; çalışan job'ları bitirir ya da geri bırakır (ack'lenmemiş mesajlar broker'a döner).
 4. Connection pool'u kapatır ve çıkar.
 
+```mermaid
+sequenceDiagram
+    participant P as Platform
+    participant A as App
+    participant X as Proxy
+    participant B as Broker
+    P->>A: SIGTERM
+    A-->>X: readiness hazır değil der
+    X->>X: yeni trafik göndermeyi bırakır
+    A->>A: devam eden istekleri bitirir (timeout-per-shutdown-phase 30s)
+    A->>A: scheduler'ları ve consumer'ları durdurur
+    A-->>B: ack'lenmemiş mesajlar geri döner
+    A->>A: connection pool'u kapatır ve çıkar
+    Note over P,A: stop_grace_period (40s) önce biterse Docker SIGKILL gönderir
+```
+
 ```yaml
 # application.yml
 server:
@@ -189,6 +205,19 @@ Kırıcı değişiklikler sürümlere yayılan adımlara bölünür:
 3. **Contract (daralt):** sonraki bir sürümde, çalışan hiçbir sürüm eski yapıyı kullanmadığında onu sil ve son constraint'leri ekle.
 
 Örnek: `customers.full_name` kolonunu `display_name` olarak yeniden adlandırmak.
+
+```mermaid
+flowchart LR
+    subgraph RN["Release N"]
+        direction TB
+        V12["V12 expand<br/>ADD COLUMN display_name (nullable)"] --> V13["V13 backfill<br/>display_name = full_name"]
+        V13 --> CODE["kod ikisine ya da yenisine yazar,<br/>display_name'i okur"]
+    end
+    subgraph RN1["Release N+1"]
+        V14["V14 contract<br/>display_name SET NOT NULL<br/>DROP COLUMN full_name"]
+    end
+    RN -->|"çalışan hiçbir sürüm full_name okumuyor"| RN1
+```
 
 ```sql
 -- V12 (release N): expand

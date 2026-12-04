@@ -153,6 +153,14 @@ Bad:
 
 Because commit types map to version bumps, the version and changelog are generated, not typed by hand. A typical flow:
 
+```mermaid
+flowchart LR
+  PR["Pull request"] -->|"commitlint checks the title"| MN["main branch"]
+  MN --> RT["release-please / semantic-release:<br/>highest bump, changelog"]
+  RT --> TG["tag vX.Y.Z"]
+  TG --> D["build and deploy the image vX.Y.Z"]
+```
+
 1. **Check every commit message in CI.** A commit linter (for example commitlint with the conventional config) fails the pull request if a message does not follow the format. With squash merges, the pull request title is the commit message, so the title is checked.
 2. **Compute the next version on the main branch.** A release tool (for example release-please or semantic-release) reads the commits since the last tag, picks the highest bump, updates the changelog and creates the tag `vX.Y.Z`.
 3. **Build and deploy that tag.** The image is tagged with the same version, so what runs in each environment is traceable to a commit.

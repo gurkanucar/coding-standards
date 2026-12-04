@@ -101,6 +101,18 @@ Dikkat edilecekler:
 - **Testler arasında veriyi temizle,** örneğin `@BeforeEach` içinde tabloları truncate ederek. Test sırasına güvenme.
 - **Asenkron sonuçları Awaitility ile bekle,** asla `Thread.sleep` ile değil.
 
+Hepsi bir araya gelince bir test koşusu şöyle ilerler:
+
+```mermaid
+flowchart TD
+    S["Test koşusu başlar"] --> C["Container'lar bir kez başlar<br/>(base class'ta static alanlar)"]
+    C --> W["@ServiceConnection host, port ve<br/>credential'ları uygulamaya bağlar"]
+    W --> M["Flyway / Liquibase migration'ları çalışır"]
+    M --> B["@BeforeEach: tablolar truncate edilir"]
+    B --> T["Test"]
+    T -->|"sonraki test"| B
+```
+
 ## Mailpit ya da MailHog ile e-posta
 
 Mail gönderen kod lokal bir SMTP yakalayıcıya karşı test edilir. Mailpit (ya da daha eski MailHog) SMTP port'una gelen her maili kabul eder ve bir HTTP API'si üzerinden gösterir; böylece test kime ne gittiğini doğrulayabilir. Dev ve test ortamlarında da SMTP sunucusu odur; hiçbir gerçek kullanıcı test maili almaz.

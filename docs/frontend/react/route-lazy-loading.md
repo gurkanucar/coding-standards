@@ -19,6 +19,25 @@ RouterProvider
 
 Keeping a second boundary around each application child route lets the sidebar, header, and footer remain mounted while a newly selected page chunk loads.
 
+```mermaid
+sequenceDiagram
+    participant U as Reader
+    participant R as React Router
+    participant S as RouteSuspense
+    participant C as Page chunk
+    U->>R: opens /settings for the first time
+    R->>S: render SettingsPage (lazy)
+    S->>C: dynamic import()
+    S-->>U: RouteLoading in the content area, shell stays mounted
+    alt chunk loaded
+        C-->>S: SettingsPage module
+        S-->>U: SettingsPage
+    else import rejected
+        C-->>S: error
+        S-->>U: nearest error boundary (errorElement)
+    end
+```
+
 ## Declaring a lazy page
 
 Declare lazy components at module scope. Do not create them inside a component because that creates a new component type during rendering and can reset state.

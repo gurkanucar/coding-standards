@@ -91,6 +91,24 @@ const minViews = useDebouncedFilter(values.minViews, (value) =>
 
 `useDebouncedFilter` yazılan değeri local tutar, böylece input hızlı tepki verir; yalnızca URL'i değiştiren commit'i geciktirir. Commit edilmiş değeri de izler; böylece kontrol, URL'i kontrolün dışından değiştiren geri tuşunu ve "Filtreleri temizle" aksiyonunu takip etmeye devam eder.
 
+```mermaid
+sequenceDiagram
+    participant R as Okuyucu
+    participant I as Yazılan filtre input'u
+    participant D as useDebouncedFilter
+    participant U as URL
+    participant Q as TanStack Query
+    participant S as Sunucu
+    R->>I: 5, 50, 500 yazar
+    I->>D: her tuş vuruşu
+    D-->>I: local değer, input hızlı tepki verir
+    Note over D: FILTER_DEBOUNCE_MS kadar bekler
+    D->>U: tek commit: minViews=500
+    U->>Q: yeni filtreler
+    Q->>S: 500 için tek istek
+    U-->>D: geri tuşu veya Filtreleri temizle commit edilmiş değeri değiştirir
+```
+
 Ayrık filtreler (bir select, bir tarih aralığı) hemen commit edilir, çünkü beklenecek yarım yazılmış bir state yoktur. Gecikme bir kez tanımlanır (örneğin `FILTER_DEBOUNCE_MS`); böylece uygulamadaki her yazılan filtre aynı süre bekler.
 
 ## StrictMode mutation'ları çoğaltmaz

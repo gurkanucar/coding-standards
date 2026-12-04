@@ -124,6 +124,15 @@ Stop and run again after changing `pubspec.yaml`, `l10n.yaml`, native files, **e
 Configuration is injected at **build time** with `--dart-define-from-file` and read with `const fromEnvironment`.
 One codebase, no code changes between environments.
 
+```mermaid
+flowchart LR
+    F["env/dev.json<br/>env/staging.json<br/>env/prod.json"] -->|"--dart-define-from-file"| B["flutter run / build"]
+    D["--dart-define=KEY=value<br/>overrides the same key"] --> B
+    B --> X["Values compiled into the binary"]
+    X --> A["AppEnvironment<br/>const fromEnvironment"]
+    A --> U["Dio baseUrl, logging, Sentry"]
+```
+
 ### Files: `env/`
 
 | File | Committed | Content |

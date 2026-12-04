@@ -61,6 +61,16 @@ interface ImportMetaEnv {
 
 Uygulama kodu, `import.meta.env`'i kod tabanının her yerinde okumak yerine normalize edilmiş konfigürasyon nesnesini import eder:
 
+```mermaid
+flowchart LR
+    E[".env ve .env.[mode] dosyaları"] --> M["import.meta.env<br/>yalnızca VITE_*"]
+    S["Shell veya CI değişkenleri"] --> M
+    M --> C["src/config/env.ts<br/>doğrular ve normalize eder"]
+    C --> V["env"]
+    V --> A["Ortak API client'ı"]
+    V --> CO["Component'ler"]
+```
+
 ```ts
 import { env } from './config/env'
 

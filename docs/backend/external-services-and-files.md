@@ -71,6 +71,22 @@ When several providers do the same job (two menu, payment or SMS providers), the
 
 **Why:** Network errors and short outages are normal; a retry hides most of them. But retrying a dependency that is down only adds load and latency; the circuit breaker stops calling it for a while (open), lets a few trial calls through (half-open), and closes again when they succeed. The fallback makes the failure behavior a decision instead of an accident.
 
+With the `sms` configuration below, the circuit breaker moves between these states:
+
+```mermaid
+stateDiagram-v2
+    state "Half-open" as HalfOpen
+    [*] --> Closed
+    Closed --> Open: failure rate >= 50% over the last 20 calls
+    Open --> HalfOpen: after 30s
+    HalfOpen --> Closed: the 3 trial calls succeed
+    HalfOpen --> Open: trial calls fail
+    note right of Open
+        calls fail fast and
+        fallbackMethod queueForLater runs
+    end note
+```
+
 ```java
 @Retry(name = "sms")
 @CircuitBreaker(name = "sms", fallbackMethod = "queueForLater")
@@ -134,6 +150,22 @@ If the work is large, it should not run inside the request at all: accept it, re
 **Rule:** Files live in object storage (S3 or an S3-compatible store), not in the database or on the application's disk. For large files, the client uploads and downloads directly with a short-lived pre-signed URL, so the file never passes through the application.
 
 **Why:** Streaming a 500 MB file through the backend holds a thread and a connection for minutes, uses memory and bandwidth, and makes the app the bottleneck. A pre-signed URL lets the storage do what it is built for, while the backend still decides who may upload or download what.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant B as Backend
+    participant S as Object storage
+    C->>B: request an upload URL
+    B->>B: authorization check, server-chosen key
+    B-->>C: UploadTicket (key, pre-signed PUT URL, 10 minutes)
+    C->>S: PUT file with the pre-signed URL
+    Note over B,S: before use, validate the stored object (size, real type by magic bytes)
+    C->>B: request a download
+    B->>B: authorization check
+    B-->>C: 302 Found to a pre-signed GET URL
+    C->>S: GET file
+```
 
 ```java
 public UploadTicket createUploadUrl(UUID ownerId, String contentType) {

@@ -922,6 +922,21 @@ ETag: "8"
 
 If someone else updated the record in the meantime (the version is now 8), the same request gets **412 Precondition Failed**. If the `If-Match` header is not sent at all, **428 Precondition Required** is returned.
 
+```mermaid
+sequenceDiagram
+    participant A as Client A
+    participant B as Client B
+    participant API as API
+    A->>API: GET /orders/42
+    API-->>A: 200 OK, ETag: "7"
+    B->>API: GET /orders/42
+    API-->>B: 200 OK, ETag: "7"
+    B->>API: PATCH /orders/42 (If-Match: "7")
+    API-->>B: 200 OK, ETag: "8"
+    A->>API: PATCH /orders/42 (If-Match: "7")
+    API-->>A: 412 Precondition Failed
+```
+
 On the server this is a single query: `UPDATE orders SET ..., version = version + 1 WHERE id = :id AND version = :expected`. If the affected row count is 0, return 412.
 
 ### Pessimistic locking
@@ -950,6 +965,20 @@ Content-Type: application/json
 
 The key is stored together with the user ID; another user's key means nothing. The client uses the same key for every retry of the same operation and generates a new key for a new operation.
 
+A retry after a network error looks like this:
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant API as API
+    C->>API: POST /orders, Idempotency-Key: 5f1c...
+    Note over API: First time: the request is processed,<br/>the response is stored with the key for 24 hours
+    API--xC: 201 Created (lost to a network error)
+    C->>API: Retry: POST /orders, same key, same body
+    Note over API: Not processed again
+    API-->>C: Stored response + Idempotent-Replayed: true
+```
+
 ### Batch operations
 
 ```http
@@ -969,6 +998,26 @@ POST /orders/batch-cancel
 If a request can take longer than a few seconds (report generation, bulk import, video processing), it is not done inside the HTTP request. The job is queued and the client gets a response immediately.
 
 ### Async job flow
+
+The client starts the job, polls the address in `Location`, and downloads the file when it is ready:
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant API as API
+    participant S as Storage
+    C->>API: POST /exports
+    API-->>C: 202 Accepted, Location: /exports/91, status QUEUED
+    loop While the job is running (Retry-After: 3)
+        C->>API: GET /exports/91
+        API-->>C: 200 OK, status PROCESSING
+    end
+    C->>API: GET /exports/91
+    API-->>C: status COMPLETED
+    C->>API: GET /exports/91/download
+    API-->>C: 302 Found, presigned URL
+    C->>S: Downloads the file with the presigned URL
+```
 
 ```http
 POST /exports
@@ -1045,6 +1094,20 @@ Rules for files:
 ### Events: outbox and inbox
 
 When an operation results in notifying another system (email, message queue, webhook), the API does not do it directly from inside the transaction.
+
+```mermaid
+flowchart LR
+    A["API operation"] --> TX
+    subgraph TX["Same transaction"]
+        D["Business data"]
+        O["outbox_messages"]
+    end
+    W["Worker"] -->|reads| O
+    W -->|publishes| E["Email / message queue / webhook"]
+    IN["Incoming webhook or<br/>queue message"] --> IB["inbox_messages<br/>UNIQUE (source, messageId)"]
+    IB -->|new| P["Processed"]
+    IB -->|"same message again"| X["Not processed"]
+```
 
 - **Transactional outbox:** The event is written to an `outbox_messages` table in the **same transaction** as the business data. A separate worker reads this table and publishes the event. This prevents "written to the database but the email was not sent" and "the email was sent but the operation was rolled back" situations.
 - **Inbox (idempotent consumer):** Incoming webhooks and queue messages are first written to an `inbox_messages` table with a `(source, messageId)` UNIQUE constraint. If the same message arrives a second time, it is not processed. Sending systems may deliver the same message more than once; this is normal behavior, not an error.
@@ -1439,6 +1502,17 @@ The set below shows how the rules in this guide are applied together on one reso
 | GET | `/orders/{id}/activity` | Change history (cursor) | 200 |
 | POST | `/orders/batch-cancel` | Batch cancel (per-item result) | 200 |
 | POST | `/exports` | Export the order list | 202 |
+
+The status transitions behind these endpoints:
+
+```mermaid
+stateDiagram-v2
+    [*] --> DRAFT: POST /orders
+    DRAFT --> CONFIRMED: confirm
+    DRAFT --> [*]: DELETE
+    CONFIRMED --> CANCELLED: cancel (reason required)
+    CONFIRMED --> SHIPPED: ship
+```
 
 ### Create
 

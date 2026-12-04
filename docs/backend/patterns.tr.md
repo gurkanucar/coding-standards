@@ -56,6 +56,18 @@ public void closeLesson(UUID lessonId) {
 
 Saga atomiklik değil, eventual consistency sağlar: adımlar arasında sistem görünür biçimde ara bir durumdadır.
 
+Yukarıdaki örneğin akışı: bir adım patlarsa, daha önce commit olmuş adımların telafi aksiyonları çalışır.
+
+```mermaid
+flowchart LR
+    A["Stok ayır"] -->|ok| B["Karttan çek"]
+    B -->|ok| C["Gönderi oluştur"]
+    C -->|ok| D["Tamam"]
+    C -->|patlar| RB["Ödemeyi iade et"]
+    RB --> RA["Stoğu serbest bırak"]
+    B -->|patlar| RA
+```
+
 ## 2PC / XA
 
 **Problem:** Birden fazla kaynaktaki (iki veritabanı, bir veritabanı ve bir broker) değişiklikleri atomik olarak commit etmek.

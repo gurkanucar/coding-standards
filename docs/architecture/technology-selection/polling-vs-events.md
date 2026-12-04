@@ -29,6 +29,12 @@ LIMIT 100;
 
 When modules start depending on each other's changes and the number of polling jobs grows, move to the **outbox + queue** model at medium scale. At large scale, with many teams and high event volume, move to **event-driven** design with Kafka and CDC.
 
+```mermaid
+flowchart LR
+  S["Small: scheduler + database polling"] -->|"modules depend on each other's changes,<br/>polling jobs grow"| M["Medium: outbox + queue"]
+  M -->|"many teams,<br/>high event volume"| L["Large: Kafka + CDC (event-driven)"]
+```
+
 ## Options
 
 ### Scheduler + database polling

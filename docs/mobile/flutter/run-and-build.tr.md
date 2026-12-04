@@ -124,6 +124,15 @@ durdurulup yeniden çalıştırılır (`dart run rps gen` kodu + yerelleştirmel
 Konfigürasyon **build zamanında** `--dart-define-from-file` ile verilir ve `const fromEnvironment` ile okunur.
 Tek kod tabanı; environment'lar arasında kod değişikliği yok.
 
+```mermaid
+flowchart LR
+    F["env/dev.json<br/>env/staging.json<br/>env/prod.json"] -->|"--dart-define-from-file"| B["flutter run / build"]
+    D["--dart-define=KEY=value<br/>aynı key'i override eder"] --> B
+    B --> X["Değerler binary'ye derlenir"]
+    X --> A["AppEnvironment<br/>const fromEnvironment"]
+    A --> U["Dio baseUrl, logging, Sentry"]
+```
+
 ### Dosyalar: `env/`
 
 | Dosya | Commit edilir mi | İçerik |

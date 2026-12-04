@@ -107,6 +107,17 @@ management:
 
 **Neden tehlikeli:** Özenle sınırlanmış bir liste bile zamanla büyür (metrikler için `prometheus`, bir incident için `loggers`). Yönetim endpoint'leri public port'u paylaşıyorsa her ekleme anında internete çıkar. Proxy'nin hiç route etmediği ayrı bir management port'u ve path üzerinde authentication, birbirinden bağımsız iki katman sağlar.
 
+```mermaid
+flowchart LR
+    I["İnternet"] --> P["Reverse proxy<br/>(nginx, Traefik)"]
+    P --> API["API port'u"]
+    P -. "route yok" .-x M["Management port'u 8081<br/>127.0.0.1 veya iç ağ"]
+    PR["Liveness / readiness probe'ları"] --> M
+    M --> C{"actuatorChain"}
+    C -- "health, info" --> OK["permitAll"]
+    C -- "diğer her şey" --> OPS["hasRole OPS"]
+```
+
 ```java
 // ❌ the API chain permits everything under /actuator
 http.authorizeHttpRequests(auth -> auth

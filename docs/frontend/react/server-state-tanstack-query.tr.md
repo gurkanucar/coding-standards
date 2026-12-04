@@ -159,6 +159,21 @@ export function useCreatePostMutation() {
 
 Bu, "bir yer başka bir yeri değiştirir" durumudur: mutation bir formda, modal'da veya başka bir route'ta çalışabilir; eşleşen key'i kullanan bütün aktif post listeleri otomatik olarak yenilenir. Alan genelindeki invalidation, buton handler'larına kopyalanmaz; mutation hook'una konur.
 
+```mermaid
+sequenceDiagram
+    participant UI as Form, modal veya route
+    participant M as useCreatePostMutation
+    participant S as createPost
+    participant QC as QueryClient
+    participant L as Aktif post listeleri
+    UI->>M: mutate(input)
+    M->>S: mutationFn
+    S-->>M: PostDto
+    M->>QC: onSuccess: invalidateQueries(POST_QUERY_KEYS.lists())
+    QC->>L: eşleşen her liste stale olur
+    L->>QC: otomatik refetch edilir
+```
+
 Mutation güncellenmiş kaydın tamamını dönüyorsa, o kaydın detay cache'i doğrudan güncellenir ve sadece etkilenen listeler invalidate edilir:
 
 ```ts

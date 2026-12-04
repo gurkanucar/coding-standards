@@ -121,6 +121,20 @@ Trade-offs: memory + `HttpOnly` cookie needs a silent refresh call on page load 
 
 **Why it is dangerous:** The browser attaches cookies to requests even when another site triggers them. A malicious page can submit a form to your API, and the request runs with the victim's session (change email, transfer, delete). `SameSite=Lax` blocks most cross-site POSTs, but not requests from another subdomain of the same site, and not unsafe GET endpoints.
 
+```mermaid
+sequenceDiagram
+    participant E as Malicious page
+    participant B as Victim's browser
+    participant API as API
+    E->>B: auto-submitted form to POST /account/email
+    B->>API: POST /account/email + session cookie (foreign Origin)
+    alt no CSRF protection
+        API-->>B: email changed with the victim's session
+    else csrf() with an Origin allowlist
+        API-->>B: 403
+    end
+```
+
 ```ts
 // ❌ cookie auth, no origin check, GET with side effects
 app.get('/account/delete', sessionAuth, deleteAccountHandler);

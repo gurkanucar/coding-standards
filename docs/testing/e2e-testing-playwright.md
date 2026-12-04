@@ -167,6 +167,15 @@ export { expect };
 
 **Why worker-scoped?** Logging in is the expensive part. A worker-scoped fixture runs the login once and shares the token across every test that worker runs. That is much faster than logging in per test, while staying isolated between parallel workers.
 
+```mermaid
+flowchart TD
+    W["Worker process"] --> L["authToken (scope: worker)<br/>POST /auth/login, once"]
+    L --> A1["api fixture for test 1<br/>Authorization: Bearer token"]
+    L --> A2["api fixture for test 2<br/>Authorization: Bearer token"]
+    A1 --> T1["Test 1"]
+    A2 --> T2["Test 2"]
+```
+
 > Tests then just import from `../fixtures` instead of `@playwright/test`:
 > ```javascript
 > import { test, expect } from "../fixtures";
@@ -259,6 +268,13 @@ await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 ### Auth reuse with storageState
 
 UI auth lives in **cookies / localStorage**, not a Bearer header. The pattern: log in once in a **setup project**, save the session to a file, and reuse it in every test.
+
+```mermaid
+flowchart LR
+    S["setup project<br/>auth.setup.js"] -->|"log in once"| F[".auth/user.json<br/>(cookies + localStorage)"]
+    F -->|storageState| C["chromium project<br/>dependencies: setup"]
+    C --> T["Every UI test starts logged in"]
+```
 
 `tests/ui/auth.setup.js`:
 

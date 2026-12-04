@@ -19,6 +19,25 @@ RouterProvider
 
 Her uygulama alt route'u etrafında ikinci bir sınır tutulması, yeni seçilen sayfanın chunk'ı yüklenirken sidebar'ın, header'ın ve footer'ın mount edilmiş olarak kalmasını sağlar.
 
+```mermaid
+sequenceDiagram
+    participant U as Okuyucu
+    participant R as React Router
+    participant S as RouteSuspense
+    participant C as Sayfa chunk'ı
+    U->>R: /settings'i ilk kez açar
+    R->>S: SettingsPage render edilir (lazy)
+    S->>C: dinamik import()
+    S-->>U: içerik alanında RouteLoading, kabuk mount edilmiş kalır
+    alt chunk yüklendi
+        C-->>S: SettingsPage modülü
+        S-->>U: SettingsPage
+    else import reddedildi
+        C-->>S: hata
+        S-->>U: en yakın error boundary (errorElement)
+    end
+```
+
 ## Lazy sayfa tanımlama
 
 Lazy component'ler modül seviyesinde tanımlanır. Bir component'in içinde oluşturulmazlar; aksi halde her render'da yeni bir component tipi oluşur ve state sıfırlanabilir.

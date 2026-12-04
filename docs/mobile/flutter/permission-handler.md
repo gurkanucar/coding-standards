@@ -154,6 +154,25 @@ static List<Permission> get permissions => [
 3. Handle every status; never assume `granted`.
 4. Re-check on resume; the user can revoke permissions at any time.
 
+Put together, a request made in context follows this flow:
+
+```mermaid
+flowchart TD
+    T["User taps Take photo"] --> S["Permission.camera.status"]
+    S --> G{"status"}
+    G -- granted --> U["Use the camera"]
+    G -- denied --> R{"shouldShowRequestRationale?<br/>(Android)"}
+    R -- yes --> E["Explain first"]
+    E --> Q["request()"]
+    R -- no --> Q
+    Q -- granted --> U
+    Q -- denied --> D["denied: you may ask again"]
+    Q -- permanentlyDenied --> O["openAppSettings()"]
+    G -- permanentlyDenied --> O
+    O --> A["onResume: re-check the status"]
+    A --> S
+```
+
 ## Name clash with app_settings
 Both packages can "open app settings": permission_handler exports a top-level `openAppSettings()`,
 app_settings uses `AppSettings.openAppSettings()` (static), so there is no conflict. If another package exports a

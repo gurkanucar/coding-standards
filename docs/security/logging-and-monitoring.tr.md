@@ -157,6 +157,17 @@ Asgari event'ler: başarılı ve başarısız login, logout, şifre değişikli�
 
 **Neden tehlikeli:** Bir olay sırasında hangi satırların birbirine ait olduğunu tahmin etmeye çalışırken inceleme süresi kaybedilir. Birden fazla servise (API, RabbitMQ/Kafka consumer'ı, worker) yayılan saldırı kalıpları görünmez kalır.
 
+```mermaid
+flowchart LR
+    C["İstemci"] --> A["API<br/>requestId middleware"]
+    A -- "id mesaj header'larında" --> Q["Queue"]
+    Q --> W["Consumer"]
+    A -- "requestId'li log satırları" --> L["Log platformu"]
+    W -- "aynı id'li log satırları" --> L
+    A -- "5xx body: traceId" --> C
+    C -. "traceId'yi bildirir" .-> L
+```
+
 ```go
 // ✅ chi: generate a request id and put it on every log line
 r := chi.NewRouter()

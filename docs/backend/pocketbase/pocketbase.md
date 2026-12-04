@@ -255,6 +255,18 @@ General backup rules: [Infrastructure and Deployment](../../security/infrastruct
 
 General Docker Compose + Dokploy setup: [Deployment](../../architecture/technology-selection/deployment.md).
 
+The request path of one app, as described in the rules below:
+
+```mermaid
+flowchart LR
+  U["Browser"] --> T["Traefik (Dokploy)"]
+  T -->|"app domain"| N["nginx / web :80"]
+  N -->|"/api, /_/"| B["#lt;app#gt;-backend alias on #lt;app#gt;-net"]
+  B --> PB["PocketBase :8090"]
+  PB --> V[("pb_data (persistent volume)")]
+  T -.->|"separate API domain (optional)"| PB
+```
+
 - **entrypoint:** `migrate up` → (if env is set) superuser upsert → `serve`:
   ```sh
   ENC=""
@@ -337,6 +349,22 @@ A single `sync_records` collection: `scope` (`u:<user>`, `w:<workspace>`), `tbl`
 ### K2. Realtime signal on rule-locked data (SSE)
 
 A client cannot subscribe to a collection whose rules are `null`; polling lags by 30–60 s. Solution: **a custom topic that carries no data**. The server only says "this scope changed up to this `rev`"; the client pulls from the permission-checked sync endpoint.
+
+```mermaid
+sequenceDiagram
+  participant A as Writing client
+  participant S as PocketBase /api/#lt;app#gt;/sync
+  participant B as Subscribed client
+  B->>S: pb.realtime.subscribe('#lt;app#gt;/sync')
+  A->>S: push records
+  S->>S: rev = MAX(rev)+1 inside the transaction
+  S-->>B: after commit: scope and rev only, no data
+  alt own scope and rev > cursor
+    B->>S: pull from the permission-checked sync endpoint
+    S-->>B: changed records
+  end
+  Note over S,B: on every reconnect (PB_CONNECT) the client runs sync once
+```
 
 - **Client:** `pb.realtime.subscribe('<app>/sync', cb)`; message `{scope, rev}`; sync if it is the client's own scope and `rev > cursor`. Unsubscribe on logout. As a fallback, infrequent polling (e.g. 3 min).
 - Since v0.38.2, realtime connections live at most **30 min**, idle or not; the SDK reconnects and the `clientId` changes. Run sync once on every reconnect (`PB_CONNECT`), so signals sent in between are not missed.

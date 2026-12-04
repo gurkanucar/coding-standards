@@ -51,6 +51,17 @@ Bir iş event'i bir kez loglanır, anlamını bilen katmanda (genelde service); 
 
 **Neden:** Bu olmadan binlerce log satırından hangisinin kullanıcının başarısız isteğine ait olduğu anlaşılamaz ve o istek, mesajını işleyen consumer'a kadar takip edilemez.
 
+```mermaid
+flowchart LR
+    REQ["Gelen istek"] --> F["TraceIdFilter<br/>MDC traceId"]
+    F --> LOG["her log satırı"]
+    F --> RES["X-Request-Id header'ı,<br/>hata cevapları"]
+    F --> ASYNC["async task'lar<br/>MdcTaskDecorator"]
+    F --> MSG["broker mesaj header'ı"]
+    MSG --> CON["consumer onu MDC'ye geri koyar"]
+    SCH["Scheduled job"] --> NEW["her çalışmada yeni trace id"]
+```
+
 Classpath'te Micrometer Tracing varsa Spring Boot `traceId` ve `spanId`'yi zaten MDC'ye koyar ve HTTP üzerinden taşır. Yoksa küçük bir filter bu işi görür:
 
 ```java
@@ -79,6 +90,19 @@ Trace id broker mesajlarına header olarak taşınır ve consumer'da tekrar MDC'
 **Kural:** `@Async` method'larını ya da gönderilen task'ları çalıştıran her executor, çağıranın MDC'sini task'a kopyalayan ve task bitince temizleyen bir `TaskDecorator` kullanır.
 
 **Neden:** MDC thread-local'dır. Havuzdaki bir thread'de çalışan task boş bir MDC ile başlar; log'ları trace id'yi kaybeder. Daha kötüsü, bir task değer koyup temizlemezse, aynı havuz thread'indeki bir sonraki alakasız task bunları devralır ve log'lar yanlış trace id'yi ya da kullanıcıyı gösterir. Yanlış context, hiç context olmamasından kötüdür.
+
+```mermaid
+sequenceDiagram
+    participant C as Çağıran thread
+    participant D as MdcTaskDecorator
+    participant T as Havuz thread'i
+    C->>D: decorate(task)
+    D->>D: çağıranın MDC'sini kopyala (getCopyOfContextMap)
+    D-->>T: sarılmış task
+    T->>T: önceki MDC'yi sakla, çağıranın MDC'sini koy
+    T->>T: task.run(), log'lar traceId taşır
+    T->>T: finally içinde önceki MDC'yi geri koy ya da MDC.clear()
+```
 
 ```java
 public class MdcTaskDecorator implements TaskDecorator {
@@ -187,6 +211,15 @@ Bozulduğunda canı yakan şeyler ölçülür: endpoint başına istek oranı, h
 **Kural:** Ayrı liveness ve readiness probe'ları açılır. Liveness "süreç takıldı mı, yeniden başlatılmalı mı?" sorusunu, readiness "şu an trafik alabilir mi?" sorusunu cevaplar. Liveness dış dependency'leri kontrol etmez.
 
 **Neden:** Liveness veritabanını içerirse, kısa bir veritabanı kesintisi orchestrator'ın bütün instance'ları aynı anda yeniden başlatmasına yol açar; bu hiçbir şeyi düzeltmez ve üstüne bir başlangıç fırtınası ekler. Dependency'lerin doğru yeri readiness'tır: veritabanına ulaşamayan bir instance, ulaşana kadar load balancer'dan çıkarılır. Readiness ayrıca başlangıçta ve graceful shutdown sırasında "hazır değil" bildirir.
+
+```mermaid
+flowchart LR
+    O["Orchestrator"] -->|"/actuator/health/liveness"| L{"süreç takıldı mı?<br/>dış dependency yok"}
+    L -->|evet| RS["instance'ı yeniden başlat"]
+    O -->|"/actuator/health/readiness"| RD{"readinessState + db OK mi?"}
+    RD -->|"hayır: başlangıç, shutdown, DB'ye ulaşılamıyor"| OUT["load balancer'dan çıkar"]
+    RD -->|evet| IN["trafik gönder"]
+```
 
 ```yaml
 management:

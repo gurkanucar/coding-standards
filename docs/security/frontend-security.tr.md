@@ -121,6 +121,20 @@ return c.json({ accessToken }); // client keeps this in memory only (non-persist
 
 **Neden tehlikeli:** Tarayıcı, isteği başka bir site tetiklese bile cookie'leri isteğe ekler. Kötü niyetli bir sayfa API'nize form gönderebilir ve istek kurbanın session'ıyla çalışır (e-posta değiştirme, transfer, silme). `SameSite=Lax` çoğu cross-site POST'u engeller; ama aynı sitenin başka bir subdomain'inden gelen istekleri ve yan etkisi olan GET endpoint'lerini engellemez.
 
+```mermaid
+sequenceDiagram
+    participant E as Kötü niyetli sayfa
+    participant B as Kurbanın tarayıcısı
+    participant API as API
+    E->>B: POST /account/email'e otomatik gönderilen form
+    B->>API: POST /account/email + session cookie (yabancı Origin)
+    alt CSRF koruması yok
+        API-->>B: e-posta kurbanın session'ıyla değişir
+    else Origin allowlist'i ile csrf()
+        API-->>B: 403
+    end
+```
+
 ```ts
 // ❌ cookie auth, no origin check, GET with side effects
 app.get('/account/delete', sessionAuth, deleteAccountHandler);

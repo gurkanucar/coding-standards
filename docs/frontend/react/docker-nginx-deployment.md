@@ -19,6 +19,18 @@ The production container builds the Vite application with Node and pnpm, then se
 
 Use a multi-stage Dockerfile. The first stage installs locked dependencies and runs the production build (for example `pnpm build:production`). The second stage contains Nginx and the copied `dist` directory. Node.js, source files, development dependencies, and pnpm are not copied into the runtime image.
 
+```mermaid
+flowchart LR
+    subgraph BUILD["Build stage: Node + pnpm"]
+        I["pnpm install<br/>--ignore-scripts"] --> P["pnpm build:production"]
+        P --> D["dist/"]
+    end
+    subgraph RUN["Runtime stage: Nginx"]
+        N["Nginx + dist/"]
+    end
+    D -->|"copied"| N
+```
+
 The install step copies `pnpm-workspace.yaml` alongside the manifest and lockfile, because pnpm reads its settings from there, and runs with `--ignore-scripts`: a `prepare` hook that installs Git hooks would fail, and `.dockerignore` keeps `.git` out of the build context.
 
 Build the image:
@@ -68,6 +80,16 @@ These values are public browser configuration and must never contain private cre
 - `/healthz` for container health checks.
 
 Without the SPA fallback, directly opening `/products?q=phone&page=2` would ask Nginx for a physical file and return its own 404 page instead of letting React Router render the route.
+
+```mermaid
+flowchart TD
+    Q["GET /products?q=phone&page=2"] --> A{"$uri exists?"}
+    A -- yes --> F["Serve the file"]
+    A -- no --> B{"$uri/ exists?"}
+    B -- yes --> F
+    B -- no --> I["Serve /index.html"]
+    I --> RR["React Router renders the route"]
+```
 
 ## The same fallback on a static host
 

@@ -44,6 +44,19 @@ JPA entity'leri değil, DTO'lar cache'lenir: entity lazy proxy'ler taşır ve bi
 
 **Neden:** Cache invalidation, cache'lemenin en zor kısmıdır. Bir şeyi değiştirip on dakika boyunca eski değeri gören kullanıcı bug bildirir ve TTL dolduktan sonra kimse bunu tekrar üretemez.
 
+```mermaid
+flowchart LR
+    R["listCategories(tenantId)"] --> Q{"product-categories<br/>key = tenantId<br/>cache'te var mı?"}
+    Q -->|hit| H["DTO'ları dön"]
+    Q -->|miss| DB["categoryRepo.findByTenantId"]
+    DB --> P["cache'e yaz, TTL 10m"]
+    P --> H
+    W["renameCategory(tenantId, ...)"] --> U["satırı güncelle"]
+    U --> E["@CacheEvict key = tenantId"]
+    O["diğer yazma yolları:<br/>bulk import, admin ekranı, scheduled job"] -->|"onlar da evict etmeli"| E
+    E -.->|"sonraki okuma miss olur"| Q
+```
+
 ```java
 @CacheEvict(cacheNames = "product-categories", key = "#tenantId")
 @Transactional
@@ -132,6 +145,33 @@ Kural veritabanında ifade edilebiliyorsa (unique constraint, `SELECT ... FOR UP
 - **Çok instance:** Tek doğruluk kaynağı Redis'tir ve her yazma tek bir atomik işlemdir.
 - **Resend cooldown**, kendi TTL'iyle ölen ayrı bir marker key'dir (`otpv2:cd:...`) (bölüm 4).
 - Kanal key'in parçası olduğu için `/otp/v2/verify` ayrıca `sendingChannel` ister.
+
+Uçtan uca issue ve verify:
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant O as OTP service
+    participant R as Redis
+    participant D as OtpSender dispatcher
+    C->>O: issue(type, channel, destination)
+    O->>R: SET otpv2:cd:... NX, TTL resendCooldown
+    alt cooldown key'i zaten var
+        O-->>C: OtpCooldownException (429)
+    else ilk istek
+        O->>R: MULTI/EXEC kodlu hash + EXPIRE ttl
+        O->>D: send(channel, destination, code)
+    end
+    C->>O: verify(type, channel, destination, submitted)
+    O->>R: INCR otpv2:rl:destination (rate limit, bölüm 7)
+    O->>R: HGET key code
+    alt yok, süresi dolmuş ya da yanlış
+        O-->>C: OtpInvalidException
+    else doğru kod
+        O->>R: DEL key
+        Note over O,R: sadece DEL ile key'i gerçekten silen çağıran başarılı olur
+    end
+```
 
 ```java
 public void issue(OtpType type, Channel channel, String destination) {

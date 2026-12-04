@@ -51,6 +51,17 @@ Log a business event once, at the layer that knows its meaning (usually the serv
 
 **Why:** Without it, you cannot tell which of thousands of log lines belong to the user's failed request, and you cannot follow that request into the consumer that processed its message.
 
+```mermaid
+flowchart LR
+    REQ["Incoming request"] --> F["TraceIdFilter<br/>MDC traceId"]
+    F --> LOG["every log line"]
+    F --> RES["X-Request-Id header,<br/>error responses"]
+    F --> ASYNC["async tasks<br/>MdcTaskDecorator"]
+    F --> MSG["broker message header"]
+    MSG --> CON["consumer puts it back into the MDC"]
+    SCH["Scheduled job"] --> NEW["new trace id per run"]
+```
+
 With Micrometer Tracing on the classpath, Spring Boot already puts `traceId` and `spanId` into the MDC and propagates them over HTTP. Without it, a small filter does the job:
 
 ```java
@@ -79,6 +90,19 @@ Carry the trace id into broker messages as a header and put it back into the MDC
 **Rule:** Every executor that runs `@Async` methods or submitted tasks uses a `TaskDecorator` that copies the caller's MDC into the task and clears it when the task finishes.
 
 **Why:** The MDC is thread-local. A task on a pool thread starts with an empty MDC, so its logs lose the trace id. Worse, if a task sets values and does not clean up, the next unrelated task on the same pool thread inherits them, and logs show the wrong trace id or user. Wrong context is worse than no context.
+
+```mermaid
+sequenceDiagram
+    participant C as Caller thread
+    participant D as MdcTaskDecorator
+    participant T as Pool thread
+    C->>D: decorate(task)
+    D->>D: copy the caller MDC (getCopyOfContextMap)
+    D-->>T: wrapped task
+    T->>T: keep the previous MDC, set the caller MDC
+    T->>T: task.run(), logs carry the traceId
+    T->>T: finally restore the previous MDC or MDC.clear()
+```
 
 ```java
 public class MdcTaskDecorator implements TaskDecorator {
@@ -187,6 +211,15 @@ Measure the things that hurt when they go wrong: request rate, error rate and la
 **Rule:** Expose separate liveness and readiness probes. Liveness answers "is the process stuck and should it be restarted?"; readiness answers "can it take traffic right now?". Liveness does not check external dependencies.
 
 **Why:** If liveness includes the database, a short database outage makes the orchestrator restart every instance at once, which fixes nothing and adds a startup storm. Readiness is the right place for dependencies: an instance that cannot reach the database is taken out of the load balancer until it can, and it also reports "not ready" during startup and graceful shutdown.
+
+```mermaid
+flowchart LR
+    O["Orchestrator"] -->|"/actuator/health/liveness"| L{"process stuck?<br/>no external dependencies"}
+    L -->|yes| RS["restart the instance"]
+    O -->|"/actuator/health/readiness"| RD{"readinessState + db OK?"}
+    RD -->|"no: startup, shutdown, DB unreachable"| OUT["take out of the load balancer"]
+    RD -->|yes| IN["send traffic"]
+```
 
 ```yaml
 management:

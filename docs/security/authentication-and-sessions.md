@@ -147,6 +147,26 @@ const accessToken = await sign({ sub: user.id, exp: nowSec() + 30 * 24 * 3600 },
 return c.json({ accessToken, refreshToken: user.refreshToken })
 ```
 
+The refresh endpoint below rotates the token on every use and treats a reused token as stolen:
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as API
+    participant DB as refresh_tokens
+    C->>A: POST /auth/refresh (refresh_token cookie)
+    A->>DB: findByHash(sha256(raw))
+    alt missing or expired
+        A-->>C: 401 UNAUTHENTICATED
+    else already used or revoked (reuse)
+        A->>DB: revokeFamily(familyId)
+        A-->>C: 401 UNAUTHENTICATED
+    else valid
+        A->>DB: rotate: mark used, store new hash (14 days)
+        A-->>C: accessToken (10 min) + new refresh_token cookie
+    end
+```
+
 ```ts
 // ✅ short access token, opaque single-use refresh token, reuse revokes the family
 app.post('/auth/refresh', async (c) => {

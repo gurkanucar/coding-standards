@@ -194,6 +194,22 @@ context.pop(_name.text.trim());
 `go` sonuç döndürmez; sadece `push` döndürür.
 
 ## Auth redirect
+
+Redirect şu sırayla karar verir:
+
+```mermaid
+flowchart TD
+    N["Navigasyon veya auth bildirimi<br/>(refreshListenable)"] --> L{"auth.isLoggedIn?"}
+    L -- hayır --> P{"Korumalı konum mu?<br/>/profile, /checkout"}
+    P -- evet --> G["/login?from=orijinal URI"]
+    P -- hayır --> S["null: kal"]
+    L -- evet --> O{"location == /login?"}
+    O -- hayır --> S
+    O -- evet --> F{"from uygulama içi bir path mi?<br/>/ ile başlar, // ile başlamaz"}
+    F -- evet --> B["from'a geri dön"]
+    F -- hayır --> H["Routes.home"]
+```
+
 ```dart
 String? _authRedirect(AuthController auth, GoRouterState state) {
   final location = state.matchedLocation;

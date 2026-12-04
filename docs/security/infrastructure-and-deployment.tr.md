@@ -49,6 +49,17 @@ services:
       - "6379:6379"   # no password either
 ```
 
+Düzeltilmiş kurulumda yalnızca uygulamaya erişilebilir; veri servisleri internal bir ağdadır:
+
+```mermaid
+flowchart LR
+    I["İnternet"] -- "web ağı" --> A["api"]
+    A -- "backend ağı" --> PG["postgres"]
+    A -- "backend ağı" --> R["redis"]
+    I -. "publish edilmiş port yok" .-x PG
+    I -. "publish edilmiş port yok" .-x R
+```
+
 ```yaml
 # ✅ no published ports; the app reaches them by service name on a private network
 services:
@@ -269,6 +280,21 @@ ya da yüklenemeyen bir dump üretiyor olabilir.
 ```bash
 # ❌ same disk, plain text, no retention, never verified
 pg_dump "$DATABASE_URL" > /var/backups/db.sql
+```
+
+Yedek sunucudan şifreli çıkar ve zamanlanmış bir iş geri yüklenebildiğini kanıtlar:
+
+```mermaid
+flowchart LR
+    subgraph prod["Production sunucusu"]
+        D["pg_dump --format=custom"] --> E["age -r (public key)"]
+    end
+    E --> S3[("S3 bucket<br/>yazabilir, silemez")]
+    subgraph test["Zamanlanmış restore testi"]
+        X["age -d (key prod'da değil)"] --> R["Geçici veritabanına<br/>pg_restore"]
+        R --> Q["Kontrol sorgusu"]
+    end
+    S3 --> X
 ```
 
 ```bash

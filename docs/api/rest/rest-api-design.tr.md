@@ -922,6 +922,21 @@ ETag: "8"
 
 Bu arada başka biri kaydı güncellediyse (version artık 8 ise) aynı istek **412 Precondition Failed** alır. `If-Match` header'ı hiç gönderilmezse **428 Precondition Required** döner.
 
+```mermaid
+sequenceDiagram
+    participant A as İstemci A
+    participant B as İstemci B
+    participant API as API
+    A->>API: GET /orders/42
+    API-->>A: 200 OK, ETag: "7"
+    B->>API: GET /orders/42
+    API-->>B: 200 OK, ETag: "7"
+    B->>API: PATCH /orders/42 (If-Match: "7")
+    API-->>B: 200 OK, ETag: "8"
+    A->>API: PATCH /orders/42 (If-Match: "7")
+    API-->>A: 412 Precondition Failed
+```
+
 Sunucu tarafında bu tek bir sorgudur: `UPDATE orders SET ..., version = version + 1 WHERE id = :id AND version = :expected`. Etkilenen satır sayısı 0 ise 412 döner.
 
 ### Pessimistic locking
@@ -950,6 +965,20 @@ Content-Type: application/json
 
 Key, kullanıcı ID'si ile birlikte saklanır; başka kullanıcının key'i bir şey ifade etmez. İstemci aynı işlem için yaptığı her tekrarda aynı key'i kullanır, yeni bir işlem için yeni key üretir.
 
+Ağ hatasından sonra yapılan bir retry şöyle görünür:
+
+```mermaid
+sequenceDiagram
+    participant C as İstemci
+    participant API as API
+    C->>API: POST /orders, Idempotency-Key: 5f1c...
+    Note over API: İlk kez: istek işlenir,<br/>cevap key ile birlikte 24 saat saklanır
+    API--xC: 201 Created (ağ hatası yüzünden ulaşmadı)
+    C->>API: Retry: POST /orders, aynı key, aynı body
+    Note over API: Yeniden işlenmez
+    API-->>C: Saklanan cevap + Idempotent-Replayed: true
+```
+
 ### Batch işlemler
 
 ```http
@@ -969,6 +998,26 @@ POST /orders/batch-cancel
 Bir istek birkaç saniyeden uzun sürebilecekse (rapor üretme, bulk import, video işleme) HTTP isteğinin içinde yapılmaz. İş queue'ya alınır ve istemciye hemen cevap döner.
 
 ### Asenkron iş akışı
+
+İstemci işi başlatır, `Location`'daki adresi yoklar ve dosya hazır olunca indirir:
+
+```mermaid
+sequenceDiagram
+    participant C as İstemci
+    participant API as API
+    participant S as Storage
+    C->>API: POST /exports
+    API-->>C: 202 Accepted, Location: /exports/91, status QUEUED
+    loop İş çalışırken (Retry-After: 3)
+        C->>API: GET /exports/91
+        API-->>C: 200 OK, status PROCESSING
+    end
+    C->>API: GET /exports/91
+    API-->>C: status COMPLETED
+    C->>API: GET /exports/91/download
+    API-->>C: 302 Found, presigned URL
+    C->>S: Dosyayı presigned URL ile indirir
+```
 
 ```http
 POST /exports
@@ -1045,6 +1094,20 @@ Dosyalar için kurallar:
 ### Event'ler: outbox ve inbox
 
 API bir işlem sonucunda başka bir sisteme haber veriyorsa (e-posta, message queue, webhook) bunu doğrudan transaction'ın içinden yapmaz.
+
+```mermaid
+flowchart LR
+    A["API işlemi"] --> TX
+    subgraph TX["Aynı transaction"]
+        D["İş verisi"]
+        O["outbox_messages"]
+    end
+    W["Worker"] -->|okur| O
+    W -->|"publish eder"| E["E-posta / message queue / webhook"]
+    IN["Gelen webhook ya da<br/>queue mesajı"] --> IB["inbox_messages<br/>UNIQUE (source, messageId)"]
+    IB -->|yeni| P["İşlenir"]
+    IB -->|"aynı mesaj tekrar"| X["İşlenmez"]
+```
 
 - **Transactional outbox:** Event, iş verisiyle **aynı transaction'da** bir `outbox_messages` tablosuna yazılır. Ayrı bir worker bu tabloyu okuyup event'i publish eder. Böylece "veritabanına yazıldı ama mail gitmedi" ya da "mail gitti ama işlem geri alındı" durumları oluşmaz.
 - **Inbox (idempotent consumer):** Dışarıdan gelen webhook'lar ve queue mesajları önce bir `inbox_messages` tablosuna `(source, messageId)` UNIQUE kısıtıyla yazılır. Aynı mesaj ikinci kez gelirse işlenmez. Gönderici sistemler aynı mesajı birden fazla kez yollayabilir; bu bir hata değil, normal davranıştır.
@@ -1439,6 +1502,17 @@ Aşağıdaki set, bu rehberdeki kuralların bir kaynak üzerinde birlikte nasıl
 | GET | `/orders/{id}/activity` | Değişiklik geçmişi (cursor) | 200 |
 | POST | `/orders/batch-cancel` | Batch iptal (kalem bazında sonuç) | 200 |
 | POST | `/exports` | Sipariş listesini dışa aktar | 202 |
+
+Bu endpoint'lerin arkasındaki durum geçişleri:
+
+```mermaid
+stateDiagram-v2
+    [*] --> DRAFT: POST /orders
+    DRAFT --> CONFIRMED: confirm
+    DRAFT --> [*]: DELETE
+    CONFIRMED --> CANCELLED: cancel (gerekçe zorunlu)
+    CONFIRMED --> SHIPPED: ship
+```
 
 ### Oluşturma
 

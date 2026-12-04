@@ -167,6 +167,15 @@ export { expect };
 
 **Neden worker-scoped?** Pahalı kısım login'dir. Worker-scoped bir fixture login'i bir kez yapar ve token'ı o worker'ın çalıştırdığı tüm testlerle paylaşır. Bu, her testte ayrı login olmaktan çok daha hızlıdır ve paralel worker'lar arasında izolasyon korunur.
 
+```mermaid
+flowchart TD
+    W["Worker process"] --> L["authToken (scope: worker)<br/>POST /auth/login, bir kez"]
+    L --> A1["Test 1 için api fixture'ı<br/>Authorization: Bearer token"]
+    L --> A2["Test 2 için api fixture'ı<br/>Authorization: Bearer token"]
+    A1 --> T1["Test 1"]
+    A2 --> T2["Test 2"]
+```
+
 > Testler bu durumda `@playwright/test` yerine `../fixtures`'dan import eder:
 > ```javascript
 > import { test, expect } from "../fixtures";
@@ -259,6 +268,13 @@ await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 ### storageState ile session'ı yeniden kullanma
 
 UI'da session bir Bearer header'da değil, **cookie / localStorage**'da tutulur. Kalıp şudur: bir **setup project** içinde bir kez login olun, session'ı bir dosyaya kaydedin ve her testte yeniden kullanın.
+
+```mermaid
+flowchart LR
+    S["setup project<br/>auth.setup.js"] -->|"bir kez login"| F[".auth/user.json<br/>(cookies + localStorage)"]
+    F -->|storageState| C["chromium project<br/>dependencies: setup"]
+    C --> T["Her UI testi login olmuş başlar"]
+```
 
 `tests/ui/auth.setup.js`:
 

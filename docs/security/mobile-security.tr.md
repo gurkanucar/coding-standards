@@ -201,6 +201,19 @@ GoRoute(
 ),
 ```
 
+Düzeltilmiş sürümde link parametreleri kontrol edilir ve aksiyonlar yalnızca bir ekran açar:
+
+```mermaid
+flowchart TD
+    L["Gelen deep link"] --> R{"Route"}
+    R -- "/open" --> C{"url https ve<br/>host _allowedHosts içinde mi?"}
+    C -- evet --> W["WebViewPage(url)"]
+    C -- hayır --> H["/home"]
+    R -- "/transfer" --> T["TransferPage(prefillTo)"]
+    T --> U["Kullanıcı inceler ve onaylar"]
+    U --> S["Sunucu her şeyi yeniden kontrol eder"]
+```
+
 ```dart
 // ✅ validate parameters, allowlist hosts, and turn actions into a confirmation screen
 const _allowedHosts = {'example.com', 'help.example.com'};

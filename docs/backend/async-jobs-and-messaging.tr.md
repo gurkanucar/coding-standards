@@ -43,6 +43,24 @@ Tam karşılaştırma ve kod Case C (bölüm 13)'dedir.
 
 Bir işlem hem DB'ye yazıp hem mesaj publish ediyorsa, bu ikisi doğrudan atomik yapılamaz (dual write): commit başarılı olup publish patlayabilir ya da sonradan rollback olan bir transaction için mesaj gitmiş olabilir. Mesajı iş verisiyle **aynı transaction'da** bir `outbox` tablosuna yaz; bir relay tabloyu okuyup publish eder. Mesaj en az bir kez gider ve sadece iş verisi commit olduysa gider. Tam akış için Case A (bölüm 11), relay kodu için Case C (bölüm 13)'e bak.
 
+```mermaid
+sequenceDiagram
+    participant S as Service
+    participant DB as Veritabanı
+    participant R as Relay
+    participant B as Broker
+    S->>DB: transaction başlat
+    S->>DB: iş verisini yaz
+    S->>DB: outbox'a satır ekle
+    S->>DB: COMMIT (ikisi birlikte ya da hiçbiri)
+    loop poll
+        R->>DB: publish edilmemiş outbox satırlarını oku
+        R->>B: mesajı publish et
+        R->>DB: satırı publish edildi olarak işaretle
+    end
+    Note over R,B: en az bir kez ve sadece commit olan veri için
+```
+
 Aynı fikir broker olmadan da geçerlidir: JobRunr job'ını iş transaction'ının içinde enqueue etmek "outbox tarzı"dır (Case B).
 
 ## 5. Idempotent consumer
@@ -229,6 +247,22 @@ JobRunr olmadan her `enqueue` status kolonlu bir tablodaki satır + poller'a, he
 
 - **ShedLock**, periyodik bir method'u lock ile tek instance'a sınırlar ve iki kez çalışmasını önler. Outbox relay ve "saati geleni tara" için doğrudur.
 - **`FOR UPDATE SKIP LOCKED`**, işi instance'lara böler (paralellik). Bir job queue'sunu birden fazla instance'ta boşaltmak için doğrudur. JobRunr'ın içeride yaptığı budur.
+
+```mermaid
+flowchart LR
+    subgraph SL["ShedLock: method'u tek instance çalıştırır"]
+        direction TB
+        I1["Instance 1"] -->|"outbox-relay lock'unu tutar"| P["publishPending()"]
+        I2["Instance 2"] -.->|"çalışmaz"| P
+        I3["Instance 3"] -.->|"çalışmaz"| P
+    end
+    subgraph SK["FOR UPDATE SKIP LOCKED: her instance farklı satırları alır"]
+        direction TB
+        J1["Instance 1"] --> R1["jobs: batch A"]
+        J2["Instance 2"] --> R2["jobs: batch B"]
+        J3["Instance 3"] --> R3["jobs: batch C"]
+    end
+```
 
 ```java
 @Scheduled(fixedDelay = 5_000)

@@ -58,6 +58,17 @@ Neden mikroservis değil de modüler monolit olduğu [Mimari Stil](technology-se
 - **contracts** bir sınırı geçen veri tanımlarını tutar: feature'lar arası event payload'ları, frontend'le paylaşılan request/response şemaları. Projeden hiçbir şey import etmez.
 - **Composition root** her feature'ı dependency'leriyle kurar, event'leri subscriber'larına bağlar ve route'ları mount eder. Bütün feature'ları bilen tek yer burasıdır.
 
+Oklar, import eden kısımdan kullandığı kısma doğrudur. Hiçbir ok bir feature'a geri dönmez: platform ve contracts bir feature'ı asla import etmez.
+
+```mermaid
+flowchart TD
+  E["entrypoint"] --> A["app | container (composition root)"]
+  A --> F["features/ (orders, products, users)"]
+  A --> P["platform/"]
+  F --> P
+  F --> C["contracts/"]
+```
+
 Üst seviyede `utils/`, `common/` veya `shared/` gibi bir çöplük olmaz: bir yardımcı ya tek bir feature'a ya da `platform`'a aittir.
 
 ## 2. Her feature aynı iskelete sahiptir
@@ -97,6 +108,16 @@ subscriber ┘                └─▶ domain ◀── repository
 ## 4. Feature'lar birbiriyle public yüzey üzerinden konuşur
 
 Bir feature, küçük bir public yüzey dışında her şeyi gizler. Diğer feature'lar sadece o yüzeyi kullanabilir.
+
+```mermaid
+flowchart LR
+  O["orders"] -->|"public yüzey çağrısı"| P["products"]
+  P -.->|"event"| O
+  O -->|"order_placed.v1 (aynı transaction)"| B[("outbox")]
+  B --> I["inventory subscriber"]
+  B --> N["notifications subscriber"]
+  O -.-x|"sorgu veya join yok"| T[("products tabloları")]
+```
 
 | İhtiyaç | Nasıl | Örnek |
 | --- | --- | --- |

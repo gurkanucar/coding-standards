@@ -56,6 +56,31 @@ Bir service büyüdüğünde şu sırayla bölünür: aynı package içinde dosy
 
 `POST /api/v1/orders` şu adımlardan geçer.
 
+```mermaid
+sequenceDiagram
+  participant C as İstemci
+  participant H as handler.PlaceOrder
+  participant UC as PlaceOrder use case
+  participant P as ProductReader (catalog)
+  participant R as orders repository
+  participant S as StockReserver (inventory)
+  participant E as outbox
+  C->>H: POST /api/v1/orders
+  H->>H: httpx.Decode (hatalı body'de 400/413)
+  H->>UC: Execute(ctx, input)
+  UC->>UC: domain.ValidatePlaceOrder
+  UC->>P: ActivePrices(ids)
+  critical uc.tx.WithinTx
+    UC->>R: Create(userID, total, lines)
+    UC->>S: Reserve(orderID, lines)
+    UC->>E: Publish(OrderPlaced)
+  option Reserve başarısız
+    S-->>UC: 409 INSUFFICIENT_STOCK, order insert'ü de geri alınır
+  end
+  UC-->>H: OrderDetail veya hata
+  H-->>C: 201 + Location, ETag (hatalar httpx.Handle ile)
+```
+
 1. **Entrypoint ve composition root.** `main` config'i yükleyip `app.Run`'ı çağırır; `build` her modülü dependency sırasıyla oluşturur ve diğer feature'ların service'lerini interface olarak içeri verir.
 
 ```go

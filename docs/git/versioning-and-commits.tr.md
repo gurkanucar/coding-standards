@@ -153,6 +153,14 @@ Kötü:
 
 Commit türleri versiyon artışlarına karşılık geldiği için versiyon ve changelog elle yazılmaz, üretilir. Tipik akış:
 
+```mermaid
+flowchart LR
+  PR["Pull request"] -->|"commitlint başlığı kontrol eder"| MN["main branch"]
+  MN --> RT["release-please / semantic-release:<br/>en büyük artış, changelog"]
+  RT --> TG["tag vX.Y.Z"]
+  TG --> D["vX.Y.Z image'ını build et ve deploy et"]
+```
+
 1. **Her commit mesajını CI'da kontrol et.** Bir commit linter'ı (örneğin conventional config ile commitlint), format uymuyorsa pull request'i kırar. Squash merge kullanılıyorsa commit mesajı pull request başlığıdır; bu yüzden başlık kontrol edilir.
 2. **Main branch'te bir sonraki versiyonu hesapla.** Bir release aracı (örneğin release-please ya da semantic-release) son tag'den bu yana gelen commit'leri okur, en büyük artışı seçer, changelog'u günceller ve `vX.Y.Z` tag'ini oluşturur.
 3. **O tag'i build et ve deploy et.** Image aynı versiyonla tag'lenir; böylece her ortamda çalışan şey bir commit'e kadar izlenebilir.

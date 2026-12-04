@@ -64,6 +64,28 @@ The server uses package.json `imports` aliases: `#platform/*` resolves to `src/p
 
 The path of `PATCH /api/v1/todos/:id`, from contract to screen.
 
+```mermaid
+sequenceDiagram
+  participant W as Web client (hc, AppType)
+  participant RT as todos.routes.ts
+  participant UC as todo use cases
+  participant RP as todosRepo
+  participant EV as deps.events
+  W->>RT: PATCH /api/v1/todos/:id
+  RT->>RT: zValidator(UpdateTodoRequest)
+  RT->>UC: update(actor, id, input)
+  UC->>RP: findInOrg(orgId, id)
+  UC->>UC: canUpdateTodo(actor, current)
+  critical withTransaction
+    UC->>RP: update(orgId, id, version, patch)
+    UC->>EV: publish todo.completed (only when it became completed)
+  option version mismatch
+    RP-->>UC: undefined, so ConflictError (409)
+  end
+  UC-->>RT: updated todo
+  RT-->>W: 200 with toTodoDto(todo)
+```
+
 1. **Contract.** One Zod constant and one type with the same name. No custom messages: the web app localizes them.
 
 ```ts

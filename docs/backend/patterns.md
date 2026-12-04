@@ -56,6 +56,18 @@ public void closeLesson(UUID lessonId) {
 
 A saga gives eventual consistency, not atomicity: between steps, the system is visibly in an intermediate state.
 
+The example above as a flow: when a step fails, the compensating actions of the steps that already committed run.
+
+```mermaid
+flowchart LR
+    A["Reserve stock"] -->|ok| B["Charge the card"]
+    B -->|ok| C["Create the shipment"]
+    C -->|ok| D["Done"]
+    C -->|fails| RB["Refund the payment"]
+    RB --> RA["Release the stock"]
+    B -->|fails| RA
+```
+
 ## 2PC / XA
 
 **Problem:** commit changes in several resources (two databases, a database and a broker) atomically.

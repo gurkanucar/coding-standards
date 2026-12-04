@@ -67,6 +67,18 @@ func (s *Store) ListInvoices(ctx context.Context, status string) ([]Invoice, err
 }
 ```
 
+Çözümün iki katmanı var: tenant yalnızca doğrulanmış token'dan gelir ve row-level security, filtreyi unutan bir sorguyu bile süzer:
+
+```mermaid
+flowchart LR
+    T["Doğrulanmış token"] --> M["Auth middleware<br/>auth.TenantID(ctx)"]
+    M --> W["withTenant<br/>set_config('app.tenant_id')"]
+    W --> Q["SELECT ... FROM invoices"]
+    Q --> P["RLS policy tenant_isolation"]
+    P --> R["Yalnızca çağıranın tenant'ına ait satırlar"]
+    X["URL veya body'deki tenantId"] -. "asla kullanılmaz" .-x M
+```
+
 ```go
 // ✅ Tenant comes from the auth middleware (token), never from the request,
 // and PostgreSQL row-level security enforces it even if a query forgets.
@@ -305,6 +317,22 @@ func importImage(w http.ResponseWriter, r *http.Request) {
 	resp, err := http.Get(r.URL.Query().Get("url"))
 	// ...
 }
+```
+
+Güvenli client, her redirect adımı dahil her bağlantıyı kontrol eder:
+
+```mermaid
+flowchart TD
+    U["Kullanıcının verdiği url"] --> S{"https ve<br/>hostname var mı?"}
+    S -- hayır --> E1["422 invalid url"]
+    S -- evet --> D["Bağlantı: çözümlenen IP'yi kontrol et<br/>(denyInternal)"]
+    D --> I{"loopback, private,<br/>link-local, multicast<br/>veya unspecified mı?"}
+    I -- evet --> E2["destination not allowed"]
+    I -- hayır --> F["İsteği yap (10 sn timeout)"]
+    F --> R{"redirect var mı?"}
+    R -- "https, 3'ten az" --> D
+    R -- "aksi halde" --> E3["redirect not allowed"]
+    R -- hayır --> OK["Status ve Content-Type'ı kontrol et,<br/>en fazla N byte oku"]
 ```
 
 ```go

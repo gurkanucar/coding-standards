@@ -107,6 +107,17 @@ management:
 
 **Why it is dangerous:** Even a carefully limited exposure list tends to grow over time (`prometheus` for metrics, `loggers` for an incident). If management endpoints share the public port, each addition is instantly on the internet. A separate management port that the proxy never forwards, plus authentication on the path, gives two independent layers.
 
+```mermaid
+flowchart LR
+    I["Internet"] --> P["Reverse proxy<br/>(nginx, Traefik)"]
+    P --> API["API port"]
+    P -. "no route" .-x M["Management port 8081<br/>127.0.0.1 or internal network"]
+    PR["Liveness / readiness probes"] --> M
+    M --> C{"actuatorChain"}
+    C -- "health, info" --> OK["permitAll"]
+    C -- "everything else" --> OPS["hasRole OPS"]
+```
+
 ```java
 // ❌ the API chain permits everything under /actuator
 http.authorizeHttpRequests(auth -> auth

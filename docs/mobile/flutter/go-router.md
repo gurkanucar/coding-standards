@@ -194,6 +194,22 @@ context.pop(_name.text.trim());
 `go` doesn't return results; only `push` does.
 
 ## Auth redirect
+
+The redirect decides in this order:
+
+```mermaid
+flowchart TD
+    N["Navigation, or auth notifies<br/>(refreshListenable)"] --> L{"auth.isLoggedIn?"}
+    L -- no --> P{"Protected location?<br/>/profile, /checkout"}
+    P -- yes --> G["/login?from=original URI"]
+    P -- no --> S["null: stay"]
+    L -- yes --> O{"location == /login?"}
+    O -- no --> S
+    O -- yes --> F{"from is an in-app path?<br/>starts with / but not //"}
+    F -- yes --> B["Back to from"]
+    F -- no --> H["Routes.home"]
+```
+
 ```dart
 String? _authRedirect(AuthController auth, GoRouterState state) {
   final location = state.matchedLocation;

@@ -147,6 +147,26 @@ const accessToken = await sign({ sub: user.id, exp: nowSec() + 30 * 24 * 3600 },
 return c.json({ accessToken, refreshToken: user.refreshToken })
 ```
 
+Aşağıdaki refresh endpoint'i token'ı her kullanımda yeniler ve tekrar kullanılan bir token'ı çalınmış sayar:
+
+```mermaid
+sequenceDiagram
+    participant C as İstemci
+    participant A as API
+    participant DB as refresh_tokens
+    C->>A: POST /auth/refresh (refresh_token cookie)
+    A->>DB: findByHash(sha256(raw))
+    alt yok veya süresi dolmuş
+        A-->>C: 401 UNAUTHENTICATED
+    else daha önce kullanılmış veya revoke edilmiş (reuse)
+        A->>DB: revokeFamily(familyId)
+        A-->>C: 401 UNAUTHENTICATED
+    else geçerli
+        A->>DB: rotate: kullanıldı işaretle, yeni hash'i kaydet (14 gün)
+        A-->>C: accessToken (10 dk) + yeni refresh_token cookie
+    end
+```
+
 ```ts
 // ✅ short access token, opaque single-use refresh token, reuse revokes the family
 app.post('/auth/refresh', async (c) => {

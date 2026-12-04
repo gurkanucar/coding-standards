@@ -51,6 +51,15 @@ Bir satırdan açılan detay sayfası, listenin query string'ini navigasyon stat
 
 Liste sayfaları değerleri React Router'ın `useSearchParams` hook'u ile okur. `useState` içinde ikinci bir `page` state'i tutulmaz:
 
+```mermaid
+flowchart LR
+    C["Arama, filtre, sıralama veya sayfa kontrolü"] -->|"setSearchParams"| U["URL search params"]
+    U -->|"useSearchParams"| F["API filtre nesnesi<br/>limit, skip, filtreler, sort"]
+    F --> K["PRODUCT_QUERY_KEYS.list(filters)"]
+    K --> R["API isteği"]
+    U -.->|"geri okunur"| C
+```
+
 ```ts
 const [searchParams, setSearchParams] = useSearchParams()
 const pageParam = Number(searchParams.get('page'))

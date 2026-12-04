@@ -67,6 +67,18 @@ func (s *Store) ListInvoices(ctx context.Context, status string) ([]Invoice, err
 }
 ```
 
+The fix has two layers: the tenant comes only from the verified token, and row-level security filters even a query that forgets it:
+
+```mermaid
+flowchart LR
+    T["Verified token"] --> M["Auth middleware<br/>auth.TenantID(ctx)"]
+    M --> W["withTenant<br/>set_config('app.tenant_id')"]
+    W --> Q["SELECT ... FROM invoices"]
+    Q --> P["RLS policy tenant_isolation"]
+    P --> R["Only the caller's tenant rows"]
+    X["tenantId in URL or body"] -. "never used" .-x M
+```
+
 ```go
 // ✅ Tenant comes from the auth middleware (token), never from the request,
 // and PostgreSQL row-level security enforces it even if a query forgets.
@@ -305,6 +317,22 @@ func importImage(w http.ResponseWriter, r *http.Request) {
 	resp, err := http.Get(r.URL.Query().Get("url"))
 	// ...
 }
+```
+
+The safe client checks every connection, including each redirect hop:
+
+```mermaid
+flowchart TD
+    U["User-supplied url"] --> S{"https and<br/>hostname set?"}
+    S -- no --> E1["422 invalid url"]
+    S -- yes --> D["Dial: check resolved IP<br/>(denyInternal)"]
+    D --> I{"loopback, private,<br/>link-local, multicast<br/>or unspecified?"}
+    I -- yes --> E2["destination not allowed"]
+    I -- no --> F["Fetch (10s timeout)"]
+    F --> R{"redirect?"}
+    R -- "https, fewer than 3" --> D
+    R -- "otherwise" --> E3["redirect not allowed"]
+    R -- no --> OK["Check status and Content-Type,<br/>read at most N bytes"]
 ```
 
 ```go

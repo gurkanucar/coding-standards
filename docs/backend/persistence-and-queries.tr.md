@@ -247,6 +247,25 @@ Aynı kaydı düzenleyen iki kullanıcı birbirinin değişikliğini sessizce ez
 - **Optimistic locking**, "bu kaydı düzenle" için: bir `@Version` kolonu ekleyin. Eski versiyonla gelen güncelleme `OptimisticLockException` ile başarısız olur ve `412`'ye çevrilir (`ETag`/`If-Match` ile API tarafı [REST API Tasarım Rehberi](../api/rest/rest-api-design.tr.md)'nin 10. bölümündedir).
 - **Unique constraint**, "bu sadece bir kez var olmalı" için (ders başına bir rapor, öğrenci ve ders başına bir kayıt). Veritabanı bunu instance'lar arasında bile garanti eder; ihlali yakalayın ve "zaten yapılmış" olarak ele alın.
 
+```mermaid
+sequenceDiagram
+    participant A as Kullanıcı A
+    participant B as Kullanıcı B
+    participant S as Service
+    participant DB as Veritabanı
+    A->>S: Order'ı oku
+    S-->>A: version 1
+    B->>S: Order'ı oku
+    S-->>B: version 1
+    A->>S: değişiklikleri kaydet
+    S->>DB: UPDATE ... WHERE id = ? AND version = 1
+    DB-->>S: 1 satır, version 2 olur
+    B->>S: değişiklikleri kaydet (hâlâ version 1)
+    S->>DB: UPDATE ... WHERE id = ? AND version = 1
+    DB-->>S: 0 satır
+    S-->>B: OptimisticLockException → 412
+```
+
 ```java
 @Entity
 class Order {

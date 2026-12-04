@@ -85,6 +85,22 @@ With graceful shutdown the app:
 3. Stops schedulers and consumers, lets running jobs finish or hands them back (unacked messages return to the broker).
 4. Closes the connection pool and exits.
 
+```mermaid
+sequenceDiagram
+    participant P as Platform
+    participant A as App
+    participant X as Proxy
+    participant B as Broker
+    P->>A: SIGTERM
+    A-->>X: readiness reports not ready
+    X->>X: stop sending new traffic
+    A->>A: finish in-flight requests (timeout-per-shutdown-phase 30s)
+    A->>A: stop schedulers and consumers
+    A-->>B: unacked messages return
+    A->>A: close the connection pool and exit
+    Note over P,A: if stop_grace_period (40s) ends first, Docker sends SIGKILL
+```
+
 ```yaml
 # application.yml
 server:
@@ -189,6 +205,19 @@ Split breaking changes into steps across releases:
 3. **Contract:** in a later release, once no running version uses the old structure, drop it and add the final constraints.
 
 Example: renaming `customers.full_name` to `display_name`.
+
+```mermaid
+flowchart LR
+    subgraph RN["Release N"]
+        direction TB
+        V12["V12 expand<br/>ADD COLUMN display_name (nullable)"] --> V13["V13 backfill<br/>display_name = full_name"]
+        V13 --> CODE["code writes both or the new one,<br/>reads display_name"]
+    end
+    subgraph RN1["Release N+1"]
+        V14["V14 contract<br/>display_name SET NOT NULL<br/>DROP COLUMN full_name"]
+    end
+    RN -->|"no running version reads full_name"| RN1
+```
 
 ```sql
 -- V12 (release N): expand

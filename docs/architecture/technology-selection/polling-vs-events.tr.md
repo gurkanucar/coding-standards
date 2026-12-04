@@ -29,6 +29,12 @@ LIMIT 100;
 
 Modüller birbirinin değişikliklerine bağımlı hale gelmeye başladığında ve polling job'larının sayısı arttığında, orta ölçekte **outbox + queue** modeline geçilir. Büyük ölçekte, çok sayıda ekip ve yüksek event hacmiyle, Kafka ve CDC ile **event-driven** tasarıma geçilir.
 
+```mermaid
+flowchart LR
+  S["Küçük: scheduler + veritabanı polling"] -->|"modüller birbirinin değişikliklerine bağımlı,<br/>polling job'ları artıyor"| M["Orta: outbox + queue"]
+  M -->|"çok sayıda ekip,<br/>yüksek event hacmi"| L["Büyük: Kafka + CDC (event-driven)"]
+```
+
 ## Seçenekler
 
 ### Scheduler + veritabanı polling'i

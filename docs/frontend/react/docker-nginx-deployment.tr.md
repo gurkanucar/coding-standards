@@ -19,6 +19,18 @@ Production container'ı Vite uygulamasını Node ve pnpm ile build eder, ardınd
 
 Multi-stage bir Dockerfile kullanılır. İlk aşama lockfile'da sabitlenmiş dependency'leri kurar ve production build'ini çalıştırır (örneğin `pnpm build:production`). İkinci aşama Nginx'i ve kopyalanan `dist` klasörünü içerir. Node.js, kaynak dosyalar, development dependency'leri ve pnpm runtime image'ına kopyalanmaz.
 
+```mermaid
+flowchart LR
+    subgraph BUILD["Build aşaması: Node + pnpm"]
+        I["pnpm install<br/>--ignore-scripts"] --> P["pnpm build:production"]
+        P --> D["dist/"]
+    end
+    subgraph RUN["Runtime aşaması: Nginx"]
+        N["Nginx + dist/"]
+    end
+    D -->|"kopyalanır"| N
+```
+
 Kurulum adımı manifest ve lockfile ile birlikte `pnpm-workspace.yaml` dosyasını da kopyalar, çünkü pnpm ayarlarını oradan okur. Kurulum `--ignore-scripts` ile çalışır: Git hook'larını kuran bir `prepare` hook'u başarısız olur, çünkü `.dockerignore` `.git` klasörünü build context'inin dışında tutar.
 
 Image'ı build et:
@@ -68,6 +80,16 @@ Bu değerler tarayıcıya açık konfigürasyondur ve asla secret içermez. Prod
 - container health check'leri için `/healthz`.
 
 SPA fallback'i olmadan `/products?q=phone&page=2` adresini doğrudan açmak, Nginx'ten fiziksel bir dosya ister. Nginx, React Router'ın route'u render etmesine izin vermek yerine kendi 404 sayfasını döner.
+
+```mermaid
+flowchart TD
+    Q["GET /products?q=phone&page=2"] --> A{"$uri var mı?"}
+    A -- evet --> F["Dosya sunulur"]
+    A -- hayır --> B{"$uri/ var mı?"}
+    B -- evet --> F
+    B -- hayır --> I["/index.html sunulur"]
+    I --> RR["React Router route'u render eder"]
+```
 
 ## Statik hosting'de aynı fallback
 

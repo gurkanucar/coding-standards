@@ -71,6 +71,22 @@ Aynı işi yapan birden fazla sağlayıcı varsa (iki menü, ödeme veya SMS sa�
 
 **Neden:** Ağ hataları ve kısa kesintiler normaldir; retry bunların çoğunu gizler. Ama çökmüş bir dependency'ye tekrar tekrar gitmek sadece yük ve gecikme ekler. Circuit breaker bir süre onu çağırmayı keser (open), birkaç deneme çağrısına izin verir (half-open) ve bunlar başarılı olunca tekrar kapanır. Fallback ise hata anındaki davranışı bir kaza olmaktan çıkarıp bir karar haline getirir.
 
+Aşağıdaki `sms` konfigürasyonuyla circuit breaker şu durumlar arasında geçer:
+
+```mermaid
+stateDiagram-v2
+    state "Half-open" as HalfOpen
+    [*] --> Closed
+    Closed --> Open: son 20 çağrıda hata oranı >= %50
+    Open --> HalfOpen: 30s sonra
+    HalfOpen --> Closed: 3 deneme çağrısı başarılı
+    HalfOpen --> Open: deneme çağrıları patlar
+    note right of Open
+        çağrılar hemen hata alır ve
+        fallbackMethod queueForLater çalışır
+    end note
+```
+
 ```java
 @Retry(name = "sms")
 @CircuitBreaker(name = "sms", fallbackMethod = "queueForLater")
@@ -134,6 +150,22 @@ for (List<Customer> chunk : Lists.partition(customers, 100)) {
 **Kural:** Dosyalar veritabanında ya da uygulamanın diskinde değil, object storage'da (S3 ya da S3 uyumlu bir storage) durur. Büyük dosyalarda client, kısa ömürlü bir pre-signed URL ile doğrudan yükler ve indirir; dosya hiç uygulamadan geçmez.
 
 **Neden:** 500 MB'lık bir dosyayı backend üzerinden akıtmak dakikalarca bir thread ve bir bağlantı tutar, bellek ve bant genişliği harcar ve uygulamayı darboğaz yapar. Pre-signed URL, storage'ın kendi işini yapmasını sağlar; kimin neyi yükleyip indirebileceğine yine backend karar verir.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant B as Backend
+    participant S as Object storage
+    C->>B: upload URL'i iste
+    B->>B: yetki kontrolü, key'i sunucu üretir
+    B-->>C: UploadTicket (key, pre-signed PUT URL, 10 dakika)
+    C->>S: dosyayı pre-signed URL ile PUT et
+    Note over B,S: kullanmadan önce saklanan nesneyi doğrula (boyut, magic bytes ile gerçek tip)
+    C->>B: download iste
+    B->>B: yetki kontrolü
+    B-->>C: 302 Found ile pre-signed GET URL'ine yönlendir
+    C->>S: dosyayı GET et
+```
 
 ```java
 public UploadTicket createUploadUrl(UUID ownerId, String contentType) {

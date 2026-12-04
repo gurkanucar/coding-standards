@@ -255,6 +255,18 @@ Yedeklerle ilgili genel kurallar: [Altyapı ve Deployment](../../security/infras
 
 Genel Docker Compose + Dokploy düzeni: [Deployment](../../architecture/technology-selection/deployment.tr.md).
 
+Aşağıdaki kurallarda anlatılan, tek bir uygulamanın istek yolu:
+
+```mermaid
+flowchart LR
+  U["Tarayıcı"] --> T["Traefik (Dokploy)"]
+  T -->|"uygulama domain'i"| N["nginx / web :80"]
+  N -->|"/api, /_/"| B["#lt;app#gt;-net üzerindeki #lt;app#gt;-backend alias'ı"]
+  B --> PB["PocketBase :8090"]
+  PB --> V[("pb_data (kalıcı volume)")]
+  T -.->|"ayrı API domain'i (opsiyonel)"| PB
+```
+
 - **entrypoint:** `migrate up` → (env varsa) superuser upsert → `serve`:
   ```sh
   ENC=""
@@ -337,6 +349,22 @@ Tek `sync_records` koleksiyonu: `scope` (`u:<kullanıcı>`, `w:<çalışma alan�
 ### K2. Kural-kilitli veride realtime sinyali (SSE)
 
 Kuralları `null` olan koleksiyona istemci subscribe olamaz; polling ise 30–60 sn gecikir. Çözüm: **veri taşımayan özel topic**. Sunucu yalnızca "şu kapsam şu `rev`'e kadar değişti" der; istemci izin kontrollü sync ucundan çeker.
+
+```mermaid
+sequenceDiagram
+  participant A as Yazan istemci
+  participant S as PocketBase /api/#lt;app#gt;/sync
+  participant B as Subscribe olmuş istemci
+  B->>S: pb.realtime.subscribe('#lt;app#gt;/sync')
+  A->>S: kayıtları gönder
+  S->>S: transaction içinde rev = MAX(rev)+1
+  S-->>B: commit sonrası: sadece scope ve rev, veri yok
+  alt kendi kapsamı ve rev > cursor
+    B->>S: izin kontrollü sync ucundan çek
+    S-->>B: değişen kayıtlar
+  end
+  Note over S,B: her yeniden bağlanmada (PB_CONNECT) istemci bir kez sync çalıştırır
+```
 
 - **İstemci:** `pb.realtime.subscribe('<app>/sync', cb)`; mesaj `{scope, rev}`; kendi kapsamı ve `rev > imleç` ise sync. Çıkışta unsubscribe. Yedek olarak seyrek polling (ör. 3 dk).
 - v0.38.2+ realtime bağlantıları boşta olsun olmasın en fazla **30 dk** yaşar; SDK yeniden bağlanır ve `clientId` değişir. Her yeniden bağlanmada (`PB_CONNECT`) bir kez sync çalıştır, böylece aradaki sinyaller kaçmaz.

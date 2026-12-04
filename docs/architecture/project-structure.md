@@ -58,6 +58,17 @@ The names differ because each ecosystem has its own habits; the rules below are 
 - **contracts** hold data definitions that cross a boundary: event payloads between features, request/response schemas shared with the frontend. They import nothing from the project.
 - **The composition root** builds every feature with its dependencies, connects events to their subscribers and mounts the routes. It is the only place that knows all features.
 
+Arrows point from the importing part to the part it uses. Nothing points back into a feature: platform and contracts never import one.
+
+```mermaid
+flowchart TD
+  E["entrypoint"] --> A["app | container (composition root)"]
+  A --> F["features/ (orders, products, users)"]
+  A --> P["platform/"]
+  F --> P
+  F --> C["contracts/"]
+```
+
 No `utils/`, `common/` or `shared/` dumping ground at the top: a helper belongs either to one feature or to `platform`.
 
 ## 2. Every feature has the same skeleton
@@ -97,6 +108,16 @@ subscriber ┘                └─▶ domain ◀── repository
 ## 4. Features talk to each other through a public surface
 
 A feature hides everything except a small public surface. Other features may use only that surface.
+
+```mermaid
+flowchart LR
+  O["orders"] -->|"public surface call"| P["products"]
+  P -.->|"event"| O
+  O -->|"order_placed.v1 (same transaction)"| B[("outbox")]
+  B --> I["inventory subscriber"]
+  B --> N["notifications subscriber"]
+  O -.-x|"no queries or joins"| T[("products tables")]
+```
 
 | Need | How | Example |
 | --- | --- | --- |

@@ -28,6 +28,16 @@ Her istek üç katmandan geçer ve her katmanın tek bir işi vardır:
 
 **Neden:** İş mantığı service katmanında olunca, çağrı ister controller'dan ister scheduler'dan ister bir message consumer'dan gelsin, aynı kural uygulanır. Controller'a saklanmış bir kural, bir job service'i doğrudan çağırdığı ilk anda atlanır.
 
+```mermaid
+flowchart LR
+    HTTP["HTTP isteği"] --> C["OrderController<br/>parse, DTO doğrulama"]
+    C --> S["OrderService<br/>iş kuralları, @Transactional"]
+    SCH["Scheduler"] --> S
+    MQ["Mesaj consumer'ı"] --> S
+    S --> R["OrderRepository<br/>veri okuma ve yazma"]
+    R --> DB[("Veritabanı")]
+```
+
 ```java
 @RestController
 @RequestMapping("/orders")
@@ -127,6 +137,22 @@ ProblemDetail handleUnexpected(Exception ex) {
 ## 5. Geri döndürülemeyen işlemlerde iki adımlı onay
 
 Geri alınamayan işlemler (kalıcı silme, bulk güncelleme, bulk iptal, veri temizleme) tek bir istekle çalıştırılmaz. İlk adım ne olacağını gösterir; ikinci adım açık bir onayla işlemi çalıştırır.
+
+```mermaid
+sequenceDiagram
+    participant U as Kullanıcı
+    participant API
+    U->>API: POST /orders/bulk-cancel/preview (filter)
+    API-->>U: 200 OK, affectedCount + confirmationToken
+    Note over U: etkiyi inceler
+    U->>API: POST /orders/bulk-cancel (confirmationToken, reason)
+    API->>API: token kısa ömürlü mü, aynı kullanıcı, aynı parametreler mi?
+    alt token geçerli ve etkilenen küme değişmemiş
+        API-->>U: bulk iptal çalıştırılır
+    else başka kullanıcı ya da filtre, süresi dolmuş ya da küme değişmiş
+        API-->>U: reddedilir, tekrar önizleme
+    end
+```
 
 Yaygın yapı önce önizleme, sonra onaydır:
 

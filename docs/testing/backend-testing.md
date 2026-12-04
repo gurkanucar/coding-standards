@@ -101,6 +101,18 @@ Points to watch:
 - **Clean data between tests,** for example by truncating tables in `@BeforeEach`. Do not rely on test order.
 - **Wait for async results with Awaitility,** never with `Thread.sleep`.
 
+Put together, a test run goes like this:
+
+```mermaid
+flowchart TD
+    S["Test run starts"] --> C["Containers start once<br/>(static fields in the base class)"]
+    C --> W["@ServiceConnection wires host, port<br/>and credentials into the app"]
+    W --> M["Flyway / Liquibase migrations run"]
+    M --> B["@BeforeEach: truncate tables"]
+    B --> T["Test"]
+    T -->|"next test"| B
+```
+
 ## E-mail with Mailpit or MailHog
 
 Mail-sending code is tested against a local SMTP catcher. Mailpit (or the older MailHog) accepts any mail on its SMTP port and exposes it through an HTTP API, so the test can assert who got what. It is also the SMTP server in dev and test environments, so no real user ever receives a test mail.

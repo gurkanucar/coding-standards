@@ -157,6 +157,17 @@ Minimum events: login success and failure, logout, password change and reset, MF
 
 **Why it is dangerous:** During an incident, investigation time is lost guessing which lines belong together. Attack patterns that span several services (API, RabbitMQ/Kafka consumer, worker) are invisible.
 
+```mermaid
+flowchart LR
+    C["Client"] --> A["API<br/>requestId middleware"]
+    A -- "id in message headers" --> Q["Queue"]
+    Q --> W["Consumer"]
+    A -- "log lines with requestId" --> L["Log platform"]
+    W -- "log lines with the same id" --> L
+    A -- "5xx body: traceId" --> C
+    C -. "reports traceId" .-> L
+```
+
 ```go
 // ✅ chi: generate a request id and put it on every log line
 r := chi.NewRouter()

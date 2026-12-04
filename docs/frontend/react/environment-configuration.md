@@ -61,6 +61,16 @@ interface ImportMetaEnv {
 
 Application code imports the normalized configuration object instead of reading `import.meta.env` throughout the codebase:
 
+```mermaid
+flowchart LR
+    E[".env and .env.[mode] files"] --> M["import.meta.env<br/>VITE_* only"]
+    S["Shell or CI variables"] --> M
+    M --> C["src/config/env.ts<br/>validate and normalize"]
+    C --> V["env"]
+    V --> A["Shared API client"]
+    V --> CO["Components"]
+```
+
 ```ts
 import { env } from './config/env'
 

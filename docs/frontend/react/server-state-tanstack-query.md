@@ -159,6 +159,21 @@ export function useCreatePostMutation() {
 
 This is the "one place changes another place" case: the mutation can run in a form, modal, or another route, while every active post list using the matching key is refreshed automatically. Put domain-wide invalidation in the mutation hook rather than duplicating it in button handlers.
 
+```mermaid
+sequenceDiagram
+    participant UI as Form, modal or route
+    participant M as useCreatePostMutation
+    participant S as createPost
+    participant QC as QueryClient
+    participant L as Active post lists
+    UI->>M: mutate(input)
+    M->>S: mutationFn
+    S-->>M: PostDto
+    M->>QC: onSuccess: invalidateQueries(POST_QUERY_KEYS.lists())
+    QC->>L: every matching list becomes stale
+    L->>QC: refetched automatically
+```
+
 For a mutation that returns the complete updated entity, update that detail cache directly and invalidate only affected collections:
 
 ```ts

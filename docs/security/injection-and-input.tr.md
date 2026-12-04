@@ -177,6 +177,21 @@ app.post('/avatars', async (c) => {
 })
 ```
 
+Güvenli handler her upload'u sırasıyla bu kontrollerden geçirir:
+
+```mermaid
+flowchart LR
+    U["POST /avatars"] --> B{"bodyLimit<br/>2 MB"}
+    B -- "çok büyük" --> X["Reddedilir"]
+    B --> F{"file bir File mı?"}
+    F -- hayır --> E400["400 FILE_REQUIRED"]
+    F -- evet --> T{"fileTypeFromBuffer<br/>ALLOWED içinde mi?"}
+    T -- hayır --> E415["415 UNSUPPORTED_FILE_TYPE"]
+    T -- evet --> K["Key: avatars/randomUUID.ext"]
+    K --> S["storage.put (private)"]
+    S --> OK["id ile 201"]
+```
+
 ```ts
 // ✅ size limit, type by content, random key, private storage
 import { bodyLimit } from 'hono/body-limit'
