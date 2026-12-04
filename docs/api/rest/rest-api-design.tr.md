@@ -6,15 +6,16 @@
 
 Bu rehber, hangi dilde veya framework'te yazılırsa yazılsın, bir HTTP/JSON API'sinin nasıl tasarlanacağını tanımlar. Amaç, aynı ekipten çıkan her API'nin aynı şekilde davranması ve istemcinin bir kez öğrendiğini her yerde kullanabilmesidir. Örneklerde alandan bağımsız bir sipariş sistemi (`orders`, `customers`, `products`) kullanılır.
 
-Rehber yedi ilkeye dayanır:
+Rehber sekiz ilkeye dayanır:
 
-1. **Önce sözleşme, sonra kod.** API önce bir OpenAPI dosyasında tanımlanır; kod, testler ve istemci bu dosyadan türetilir. Sözleşmede olmayan bir davranış yoktur.
+1. **Sözleşme önerilir.** API'nin bir OpenAPI sözleşmesi olması önerilir ama zorunlu değildir. Sözleşme önce yazılabilir (contract-first) ya da koddan üretilebilir (code-first). Sözleşme varsa gerçek davranışla aynı olmalıdır (bölüm 15).
 2. **HTTP'nin kendi anlamını kullan.** Başarı ve hata status koduyla, önbellek ETag ile, tekrar güvenliği metotla ifade edilir. Bunlar body içinde yeniden icat edilmez.
 3. **Tutarlılık zekâdan önemlidir.** Aynı problem her endpoint'te aynı şekilde çözülür: aynı zarf, aynı hata formatı, aynı sayfalama, aynı isimlendirme.
 4. **Makine için kod, insan için mesaj.** Her hata ve uyarının sabit bir `code` alanı vardır. İstemci mantığı bu koda dayanır; metin sadece gösterim içindir.
-5. **Sınırsız hiçbir şey yoktur.** Her liste sayfalanır ya da yapısal bir üst sınıra sahiptir; her dosyanın, her toplu işlemin bir limiti vardır.
-6. **Sızdırma.** Hatalar iç yapıyı (stack trace, SQL, başka kiracının verisinin varlığı) dışarı vermez.
-7. **Geriye uyumluluk varsayılandır.** Yayımlanmış bir sözleşme kırılmaz; yalnızca genişletilir.
+5. **Sınırsız hiçbir şey yoktur.** Her liste sayfalanır ya da yapısal bir üst sınıra sahiptir; her dosyanın, her toplu işlemin bir limiti vardır. Verinin tamamı gerekiyorsa amaca özel ayrı bir endpoint açılır (bölüm 7).
+6. **Doğrulanmamış girdi yoktur.** İstekteki her alan (gövde, query, path, header) sunucuda, tipine ve iş kuralına uygun sınırlarla doğrulanır. Doğrulanmadan içeri giren alan kalmaz (bölüm 9).
+7. **Sızdırma.** Hatalar iç yapıyı (stack trace, SQL, başka kiracının verisinin varlığı) dışarı vermez.
+8. **Geriye uyumluluk önerilir.** Yayımlanmış bir sözleşmeyi kırmak yerine genişletmek tercih edilir. Kırıcı değişiklik gerekiyorsa bilinçli yapılır; ne zaman yeni versiyon gerektiği bölüm 14'te anlatılır.
 
 **Bu rehberdeki kelimeler:** *Zorunlu* yazan kurallara istisnasız uyulur. *Önerilir* yazan kurallardan ancak gerekçesi yazılı olarak sapılabilir.
 
@@ -27,10 +28,12 @@ URL bir **kaynağı** (isim) gösterir; ne yapılacağını HTTP metodu söyler.
 | Çoğul isim | `/orders` | `/order`, `/getOrders` |
 | kebab-case yol | `/order-items` | `/orderItems`, `/order_items` |
 | camelCase JSON alanı | `createdAt`, `totalAmount` | `created_at`, `TotalAmount` |
-| snake\_case enum değeri | `"status": "in_transit"` | `"InTransit"`, `"IN-TRANSIT"` |
+| UPPER\_SNAKE\_CASE enum değeri | `"status": "IN_TRANSIT"` | `"in_transit"`, `"InTransit"`, `"IN-TRANSIT"` |
 | Fiil URL'de yok (CRUD için) | `DELETE /orders/42` | `POST /orders/42/delete` |
 | En fazla bir seviye iç içe | `/orders/42/items` | `/customers/7/orders/42/items/3` |
 | Sona eğik çizgi yok | `/orders` | `/orders/` |
+
+**Neden enum değerleri büyük harf?** Hata kodları da (`ORDER_ALREADY_SHIPPED`) aynı biçimde yazılır; böylece API'deki bütün sabit değerler tek bir yazım kuralına uyar. Ayrıca bu yazım Java, Kotlin ve C# enum adlarıyla birebir eşleşir ve ek bir dönüşüm (`@JsonValue` gibi) gerektirmez. Alan adları camelCase kalır; sadece değerler büyük harftir.
 
 **İç içe yollar:** Alt kaynak listelenirken ve oluşturulurken ebeveyninin altında durur (`GET/POST /orders/42/items`). Oluştuktan sonra kendi kök yoluyla erişilir (`GET/PATCH/DELETE /order-items/9`). Böylece URL'ler kısa kalır ve tekil kaynağa ulaşmak için ebeveynin ID'sini bilmek gerekmez.
 
@@ -42,7 +45,7 @@ POST /orders/42/cancel
 POST /orders/42/ship
 ```
 
-`PATCH /orders/42 { "status": "shipped" }` kullanılmaz. Her geçişin kendine ait yetki kuralı, ön koşulu, isteğe bağlı gövdesi (iptal gerekçesi gibi) ve yan etkisi (mail, stok, muhasebe kaydı) vardır. Bunları tek bir `status` alanının arkasına saklamak hem yetkilendirmeyi hem de sözleşmeyi bulanıklaştırır.
+`PATCH /orders/42 { "status": "SHIPPED" }` kullanılmaz. Her geçişin kendine ait yetki kuralı, ön koşulu, isteğe bağlı gövdesi (iptal gerekçesi gibi) ve yan etkisi (mail, stok, muhasebe kaydı) vardır. Bunları tek bir `status` alanının arkasına saklamak hem yetkilendirmeyi hem de sözleşmeyi bulanıklaştırır.
 
 **Kaynak olmayan işlemler:** Hesaplama veya arama gibi bir kaynağa bağlanmayan işlemler fiil isimli bir kök yol alır ve `POST` kullanır: `POST /price-quotes`, `POST /search`. Mümkünse işlem bir kaynak olarak modellenir: "fiyat hesapla" yerine "fiyat teklifi oluştur".
 
@@ -154,8 +157,8 @@ Başarılı her cevap aynı zarfı kullanır: `{ "data": ..., "meta": ... }`. Ha
 | Alan | Zorunlu | İçerik |
 | --- | --- | --- |
 | `data` | Evet | Tekil kayıt (nesne), liste (dizi) ya da işlem sonucu |
-| `meta` | Hayır | Sayfalama bilgisi, toplamlar, rapor üretim zamanı, `notices` |
-| `meta.notices` | Hayır | İstemcinin kendi başına bilemeyeceği uyarı ve bilgi mesajları |
+| `meta` | Hayır | Sayfalama bilgisi, toplamlar, rapor üretim zamanı, `notice` |
+| `meta.notice` | Hayır | İstemcinin kendi başına bilemeyeceği tek bir uyarı veya bilgi mesajı |
 
 ### Tekil kayıt
 
@@ -167,7 +170,7 @@ GET /orders/42
 {
   "data": {
     "id": 42,
-    "status": "confirmed",
+    "status": "CONFIRMED",
     "total": { "amount": "1250.50", "currency": "TRY" },
     "createdAt": "2026-11-20T09:30:00Z"
   }
@@ -193,11 +196,11 @@ Boş liste bir hata değildir: **200** döner, **404 dönmez**. "Kayıt bulunama
 
 Filtre yüzünden mi boş, hiç kayıt olmadığı için mi boş ayrımı arayüzde önemliyse ("Henüz siparişiniz yok" ile "Bu filtreye uyan sipariş yok" farkı), `meta` alanına `"filtered": true` eklenebilir. Tekil bir kayıt (`GET /orders/42`) bulunamadığında ise 404 döner; bu gerçek bir hatadır.
 
-### Backend'den mesaj: `meta.notices`
+### Backend'den mesaj: `meta.notice`
 
 "Kayıt eklendi" gibi her başarıda gösterilen mesajlar UI metnidir ve istemciye aittir. İstemci hangi işlemi yaptığını bilir; metni kendi i18n dosyasından üretir. Backend'in her cevaba mesaj koyması, aynı metnin hem sunucuda hem istemcide yazılması ve senkron tutulması demektir.
 
-Backend'den gelen mesaj sadece istemcinin **kendi başına bilemeyeceği** bir şey olduğunda anlamlıdır: bir uyarı, bir yan etki, kısmen gerçekleşen bir şey. Bunun yeri `meta.notices` alanıdır:
+Backend'den gelen mesaj sadece istemcinin **kendi başına bilemeyeceği** bir şey olduğunda anlamlıdır: bir uyarı, bir yan etki, kısmen gerçekleşen bir şey. Bunun yeri `meta.notice` alanıdır:
 
 ```http
 POST /orders/42/confirm
@@ -205,21 +208,14 @@ POST /orders/42/confirm
 
 ```json
 {
-  "data": { "id": 42, "status": "confirmed" },
+  "data": { "id": 42, "status": "CONFIRMED" },
   "meta": {
-    "notices": [
-      {
-        "code": "STOCK_LOW",
-        "level": "warning",
-        "message": "Ürünün stokta 2 adedi kaldı.",
-        "field": "items[0].productId"
-      },
-      {
-        "code": "INVOICE_EMAIL_DEFERRED",
-        "level": "info",
-        "message": "Fatura e-postası birkaç dakika içinde gönderilecek."
-      }
-    ]
+    "notice": {
+      "code": "STOCK_LOW",
+      "level": "WARNING",
+      "message": "Ürünün stokta 2 adedi kaldı.",
+      "field": "items[0].productId"
+    }
   }
 }
 ```
@@ -227,9 +223,11 @@ POST /orders/42/confirm
 | Alan | Açıklama |
 | --- | --- |
 | `code` | Zorunlu, sabit. İstemci i18n anahtarı olarak kullanır. |
-| `level` | `info`, `warning` veya `success`. Hata için notice kullanılmaz; hata 4xx/5xx döner. |
+| `level` | `INFO`, `WARNING` veya `SUCCESS`. Hata için notice kullanılmaz; hata 4xx/5xx döner. |
 | `message` | `Accept-Language` header'ına göre çevrilmiş varsayılan metin. İstemci kendi çevirisini bulamazsa bunu gösterir. |
 | `field` | İsteğe bağlı; mesajın bağlı olduğu alanın JSON yolu. |
+
+**Bir cevapta en fazla bir mesaj olur.** Kullanıcıya aynı anda birden fazla mesaj göstermek pratikte işe yaramaz; arayüzde tek bir toast veya uyarı kutusu vardır. Birden fazla durum oluşursa sunucu en önemlisini seçer: `WARNING`, `INFO`'dan önce gelir. Diğer bilgiler gerekiyorsa mesaj olarak değil, `data` içinde alan olarak döner (örneğin `"invoiceEmailStatus": "QUEUED"`).
 
 ### Kısmi başarı (toplu işlemler)
 
@@ -265,7 +263,7 @@ Yaygın bir kalıp olan `{ "success": true, "message": "...", "data": ... }` bu 
 
 ### Neden tekil kayıtlar da zarflı?
 
-Tekil kayıt çıplak (zarfsız) dönerse, ileride o cevaba `notices` veya başka bir meta bilgi eklemek kırıcı bir değişiklik olur. Zarf baştan konursa API geriye uyumlu şekilde büyüyebilir. Sunucu tarafında tek bir response helper, istemci tarafında da tek bir `unwrap` fonksiyonu yeterlidir.
+Tekil kayıt çıplak (zarfsız) dönerse, ileride o cevaba `notice` veya başka bir meta bilgi eklemek kırıcı bir değişiklik olur. Zarf baştan konursa API geriye uyumlu şekilde büyüyebilir. Sunucu tarafında tek bir response helper, istemci tarafında da tek bir `unwrap` fonksiyonu yeterlidir.
 
 ## 6. Hata formatı ve hata kataloğu
 
@@ -291,7 +289,7 @@ Content-Type: application/problem+json
   "instance": "/orders",
   "traceId": "01JD3K9Z6Q2W8",
   "errors": [
-    { "field": "items[0].quantity", "code": "MUST_BE_POSITIVE", "message": "Adet sıfırdan büyük olmalı." },
+    { "field": "items[0].quantity", "code": "OUT_OF_RANGE", "message": "Adet 1 ile 999 arasında olmalı.", "params": { "min": 1, "max": 999 } },
     { "field": "deliveryDate", "code": "DATE_IN_PAST", "message": "Teslim tarihi geçmişte olamaz." }
   ]
 }
@@ -306,7 +304,7 @@ Content-Type: application/problem+json
 | `detail` | Hayır | Bu olaya özel açıklama. |
 | `instance` | Hayır | Hatanın oluştuğu istek yolu. |
 | `traceId` | Evet | Loglarda aynı isteği bulmak için. `X-Request-Id` header'ı ile aynıdır. |
-| `errors[]` | Hayır | Alan bazlı hatalar: `field` (JSON yolu), `code`, `message`. |
+| `errors[]` | Hayır | Alan bazlı hatalar: `field` (JSON yolu), `code`, `message` ve isteğe bağlı `params` (bölüm 9). |
 
 **Bir hata, dört ayrı örnek:**
 
@@ -338,6 +336,7 @@ Hata kodları dağınık sabitler olarak değil, tek bir katalog dosyasında tut
 
 | code | status | Varsayılan mesaj | İstemci ne yapar |
 | --- | --- | --- | --- |
+| `MALFORMED_REQUEST` | 400 | İstek okunamadı | İstemci kodu hatası; loglanır |
 | `VALIDATION_FAILED` | 422 | Doğrulama hatası | `errors[]` içindeki alanları form üzerinde işaretler |
 | `INVALID_CREDENTIALS` | 401 | E-posta veya şifre hatalı | Formu temizlemeden hata gösterir |
 | `TOKEN_EXPIRED` | 401 | Oturum süresi doldu | Sessizce token yeniler, isteği tekrarlar |
@@ -348,6 +347,7 @@ Hata kodları dağınık sabitler olarak değil, tek bir katalog dosyasında tut
 | `DUPLICATE_EMAIL` | 409 | Bu e-posta zaten kayıtlı | E-posta alanını işaretler |
 | `VERSION_MISMATCH` | 412 | Kayıt başka biri tarafından değiştirildi | Güncel veriyi çeker, kullanıcıya farkı gösterir |
 | `IF_MATCH_REQUIRED` | 428 | Sürüm bilgisi eksik | İstemci kodu hatası; loglanır |
+| `SYNC_CURSOR_EXPIRED` | 410 | Senkron bilgisi eskidi | Yerel veriyi silip baştan senkron yapar |
 | `RATE_LIMITED` | 429 | Çok fazla istek | `Retry-After` kadar bekleyip tekrar dener |
 | `INTERNAL_ERROR` | 500 | Beklenmeyen bir hata oluştu | Genel hata ekranı ve `traceId` gösterir |
 
@@ -360,7 +360,7 @@ Hata kodları dağınık sabitler olarak değil, tek bir katalog dosyasında tut
 
 ### Mesajların dili
 
-- Sunucu `Accept-Language` header'ına göre `title`, `message` ve `detail` alanlarını çevirir. Desteklenmeyen bir dil gelirse varsayılan dil kullanılır.
+- Sunucu `Accept-Language` header'ına göre `title`, `message` ve `detail` alanlarını çevirir. Desteklenmeyen bir dil gelirse varsayılan dil kullanılır. Dil seçiminin ayrıntıları bölüm 8'dedir.
 - İstemci önce kendi i18n dosyasında `code` karşılığına bakar; bulamazsa sunucudan gelen metni gösterir.
 - `code` ve `field` alanları hiçbir zaman çevrilmez.
 
@@ -372,12 +372,12 @@ Her liste endpoint'i üç stratejiden birini kullanır. Strateji, listenin **bü
 | --- | --- | --- |
 | Offset | Sayfa numarası ve toplam kayıt sayısı gereken yönetim tabloları | Siparişler, müşteriler, ürünler |
 | Cursor | Sürekli yeni kayıt eklenen akışlar veya toplam sayımın pahalı olduğu büyük tablolar | Bildirimler, yorumlar, aktivite geçmişi, audit log |
-| Sayfalamasız | Yapısal bir üst sınırı olan küçük listeler | Kategoriler, para birimleri, bir siparişin kalemleri, dropdown seçenekleri |
+| Sayfalamasız | Yapısal bir üst sınırı olan küçük listeler ve verinin tamamının gerektiği amaca özel endpoint'ler | Kategoriler, para birimleri, bir siparişin kalemleri, dropdown seçenekleri, haritadaki mağazalar |
 
 ### Offset sayfalama
 
 ```http
-GET /orders?page=2&size=20&status=pending&status=confirmed&sort=-createdAt
+GET /orders?page=2&size=20&status=PENDING&status=CONFIRMED&sort=-createdAt
 ```
 
 ```json
@@ -412,9 +412,56 @@ GET /notifications?limit=20&cursor=eyJjIjoiMjAyNi0xMS0yMFQwOTozMDowMFoiLCJpIjo5O
 - Toplam kayıt sayısı hesaplanmaz. Son sayfada `nextCursor: null`, `hasMore: false` döner.
 - Geçersiz veya bozulmuş bir cursor 400 döner.
 
-### Sayfalamasız listeler
+### Tüm verinin gerektiği durumlar
 
-Kayıt sayısının yapısal bir üst sınırı olduğunda (bir siparişte en fazla 100 kalem, şirket başına en fazla 500 kategori) tüm liste tek seferde döner. Cevap yine `{ "data": [...] }` zarfını kullanır; böylece ileride sayfalamaya geçmek gerekirse sözleşme kırılmaz.
+Bazen sayfalama işe yaramaz ve verinin tamamı gerekir: bir dropdown'daki bütün seçenekler, haritada bütün mağazalar, mobil uygulamanın çevrimdışı çalışmak için indirdiği ürün kataloğu, Excel'e aktarılacak bir liste. Bu ihtiyaçlar sayfalı liste endpoint'ine bir parametre eklenerek değil, **amaca özel ayrı bir endpoint** ile karşılanır.
+
+**`?size=all` veya `?paginate=false` diye bir seçenek yoktur.** Sayfalı bir endpoint'e "hepsini ver" parametresi eklemek şunlara yol açar: tek bir isteğin bütün tabloyu belleğe yüklemesi, cevabın şeklinin parametreye göre değişmesi ve endpoint'in sınırının fiilen ortadan kalkması. Ayrı endpoint'in kendi şeması, kendi alan seti, kendi sınırı ve kendi önbellek kuralı olur.
+
+| İhtiyaç | Çözüm | Örnek | Sınır |
+| --- | --- | --- | --- |
+| Küçük ve sabit referans verisi (kategori, şehir, para birimi, rol listesi) | Sayfalamasız liste; ETag ve `Cache-Control` ile önbelleklenir | `GET /categories`, `GET /currencies` | Yapısal üst sınır; sunucuda sert sınır (örneğin 1000) |
+| Büyük bir tablodan seçim yapmak (müşteri seç, ürün seç) | Lookup: hafif alanlar ve `q` ile arama | `GET /customers/lookup?q=ayşe` | En fazla 50 sonuç |
+| Ekranın bütün kayıtlarla çalışması (haritada mağazalar, istemcide filtrelenen küçük tablo) | Özet (summary) endpoint'i: sadece ekranın ihtiyaç duyduğu alanlar, sayfalamasız | `GET /stores/summary` | Sert sınır (örneğin 5000) |
+| Mobil çevrimdışı kullanım, başka sisteme senkron | Senkron endpoint'i: cursor ile bütün sayfalar dolaşılır, sonraki seferlerde sadece değişenler alınır | `GET /products/sync?cursor=...` | Sayfa başına 500–1000 kayıt |
+| Excel, CSV, PDF rapor | Asenkron export (bölüm 11) | `POST /exports` | Dosya; kuyrukta üretilir |
+| Servisler arası büyük veri aktarımı | Akış (streaming) halinde NDJSON; sadece iç API'de | `GET /internal/products/stream` | Kimlik ve rate limit iç servise göre |
+
+#### İsimlendirme
+
+- Tamamı dönen liste kaynağın altında bir alt yol olarak açılır: `/customers/lookup`, `/stores/summary`, `/products/sync`. Yol, endpoint'in ne için olduğunu söyler.
+- Bu alt yollar `/{id}` yolundan önce tanımlanır; ID'ler sayı veya ULID olduğu için `lookup` gibi bir kelimeyle çakışmaz.
+- Doğası gereği küçük olan kaynakların (kategoriler, para birimleri) ayrıca bir alt yola ihtiyacı yoktur; `GET /categories` zaten sayfalamasızdır ve sözleşmede böyle yazılır.
+
+#### Sayfalamasız cevap
+
+Cevap yine aynı zarfı kullanır; böylece ileride sayfalamaya geçmek gerekirse sözleşme kırılmaz:
+
+```http
+GET /stores/summary
+If-None-Match: "a91f"
+```
+
+```http
+HTTP/1.1 200 OK
+ETag: "b07c"
+Cache-Control: private, max-age=300
+
+{
+  "data": [
+    { "id": 3, "name": "Kadıköy", "lat": 40.9903, "lng": 29.0290, "isOpen": true },
+    { "id": 8, "name": "Beşiktaş", "lat": 41.0422, "lng": 29.0083, "isOpen": false }
+  ],
+  "meta": { "totalItems": 214, "truncated": false }
+}
+```
+
+- Sadece ekranın ihtiyaç duyduğu alanlar döner. Tam kayıt için detay endpoint'i (`GET /stores/3`) kullanılır.
+- Veri değişmediyse `If-None-Match` sayesinde `304` döner ve gövde tekrar gönderilmez.
+- **Sert sınır sessizce aşılmaz.** Sunucu sınırdan bir fazla kayıt okur (`LIMIT 5001`). Sınır aşılırsa ilk 5000 kaydı `"truncated": true` ile döner ve alarm üretir. İstemci bu durumda kullanıcıdan filtre uygulamasını ister. Bu alarm, endpoint'in artık sayfalamaya veya senkron modeline geçmesi gerektiğinin işaretidir.
+- Yetki ve kiracı filtresi aynen uygulanır; "hepsi", kullanıcının görebildiği kayıtların hepsi demektir.
+
+#### Lookup
 
 Autocomplete ve dropdown'lar için ayrı bir **lookup** endpoint'i açılır: sadece `id` ve `name` gibi hafif alanları döner, `q` ile filtrelenir ve sabit bir `limit` (en fazla 50) ile sınırlıdır.
 
@@ -426,24 +473,51 @@ GET /customers/lookup?q=ayşe&limit=10
 { "data": [ { "id": 7, "name": "Ayşe Yılmaz" }, { "id": 31, "name": "Ayşe Demir" } ] }
 ```
 
-**`?size=all` diye bir seçenek yoktur.** Tüm veriye ihtiyaç varsa iki yol vardır: yapısal olarak sınırlı bir endpoint ya da asenkron bir **export** işi (bölüm 10). Sınırsız bir sorgu hiçbir zaman HTTP isteğinin içinde çalıştırılmaz.
+Seçili değeri düzenleme ekranında göstermek için (kayıt listenin ilk 50'sinde olmayabilir) aynı endpoint ID ile de çağrılabilir: `GET /customers/lookup?ids=7,31`.
+
+#### Senkron (bütün kayıtları dolaşmak)
+
+Mobil uygulama veya başka bir sistem verinin tamamına ihtiyaç duyuyorsa, tek dev bir cevap yerine cursor ile sayfa sayfa ilerler. İlk senkronda bütün sayfalar dolaşılır; sonraki senkronlarda sadece son senkrondan bu yana değişen kayıtlar gelir:
+
+```http
+GET /products/sync?limit=500
+GET /products/sync?limit=500&cursor=eyJ1IjoiMjAyNi0xMS0yMFQwOTozMDowMFoiLCJpIjo5ODd9
+```
+
+```json
+{
+  "data": [
+    { "id": 15, "name": "Kablosuz mouse", "price": { "amount": "450.00", "currency": "TRY" },
+      "updatedAt": "2026-11-20T09:30:00Z", "deleted": false },
+    { "id": 16, "deleted": true, "updatedAt": "2026-11-20T09:31:00Z" }
+  ],
+  "meta": { "nextCursor": "eyJ1Ijoi...", "hasMore": true }
+}
+```
+
+- Sıralama `updatedAt, id` üzerindendir; böylece senkron sırasında değişen kayıtlar kaçırılmaz.
+- Silinen kayıtlar `"deleted": true` ile döner. Aksi halde istemci bir kaydın silindiğini hiçbir zaman öğrenemez.
+- Son sayfadaki `nextCursor` istemcide saklanır ve bir sonraki senkron o noktadan başlar. `hasMore: false` "şimdilik bu kadar" demektir; sonraki senkronda aynı cursor yeni değişiklikleri getirir.
+- Saklanan cursor çok eskiyse (örneğin silinen kayıtların izi temizlendiyse) sunucu 410 `SYNC_CURSOR_EXPIRED` döner ve istemci baştan senkron yapar.
+
+**Hiçbir durumda** sınırsız bir sorgu bir HTTP isteğinin içinde çalıştırılmaz.
 
 ### Filtreleme
 
 | İhtiyaç | Yazım | Örnek |
 | --- | --- | --- |
 | Eşitlik | `alan=değer` | `?customerId=7` |
-| Birden fazla değer (VEYA) | Parametre tekrar edilir | `?status=pending&status=confirmed` |
+| Birden fazla değer (VEYA) | Parametre tekrar edilir | `?status=PENDING&status=CONFIRMED` |
 | Tarih aralığı (iki uç dahil) | `<alan>From`, `<alan>To` | `?createdFrom=2026-01-01&createdTo=2026-01-31` |
 | Sayı aralığı | `<alan>Min`, `<alan>Max` | `?totalMin=100&totalMax=500` |
 | Serbest metin | `q` (en az 2 karakter) | `?q=laptop` |
 | Boolean | `true` / `false` | `?hasInvoice=true` |
-| Görünürlük kapsamı | `scope` | `?scope=mine`, `?scope=team`, `?scope=all` |
+| Görünürlük kapsamı | `scope` | `?scope=MINE`, `?scope=TEAM`, `?scope=ALL` |
 | Silinmişleri de getir | `includeDeleted` | `?includeDeleted=true` (yetki gerektirir) |
 
 Kurallar:
 
-- Birden fazla farklı filtre **VE** ile birleştirilir; aynı filtrenin birden fazla değeri **VEYA** ile birleştirilir. `?status=a&status=b&customerId=7` şu anlama gelir: (status a veya b) ve müşteri 7.
+- Birden fazla farklı filtre **VE** ile birleştirilir; aynı filtrenin birden fazla değeri **VEYA** ile birleştirilir. `?status=A&status=B&customerId=7` şu anlama gelir: (status A veya B) ve müşteri 7.
 - `createdFrom > createdTo` gibi tutarsız bir aralık 400 döner.
 - Kullanıcının rolünün izin vermediği bir `scope` değeri 403 döner. Yetki kontrolü filtreye bağlı değildir; filtre gönderilmese bile kullanıcı sadece görebildiği kayıtları alır.
 - Bilinmeyen query parametreleri yok sayılır.
@@ -474,7 +548,7 @@ Aynı tür veri her endpoint'te aynı biçimde taşınır.
 | Ülke | ISO 3166-1 alpha-2 | `"TR"` |  |
 | Dil | BCP 47 | `"tr"`, `"en-US"` |  |
 | Telefon | E.164 | `"+905321234567"` |  |
-| Enum | snake\_case string | `"in_transit"` | Sayı kodu (`3`) kullanılmaz |
+| Enum | UPPER\_SNAKE\_CASE string | `"IN_TRANSIT"` | Sayı kodu (`3`) kullanılmaz |
 | Boolean | `true` / `false` | `"isActive": true` | `"Y"`, `1`, `"true"` kullanılmaz |
 | Yüzde | 0–100 arası sayı | `"discountPercent": 12.5` | Alan adı birimi söyler |
 
@@ -497,7 +571,330 @@ Aynı tür veri her endpoint'te aynı biçimde taşınır.
 
 İsteklerde ise sadece ID gönderilir: `"customerId": 7`.
 
-## 9. Eşzamanlılık ve tekrar güvenliği
+### Dil ve yerelleştirme (i18n)
+
+API birden fazla dili destekler. Dil, her istekte `Accept-Language` header'ıyla seçilir.
+
+#### Dilin seçilmesi
+
+```http
+GET /api/v1/orders/42
+Accept-Language: en-GB,en;q=0.9,tr;q=0.8
+```
+
+```http
+HTTP/1.1 200 OK
+Content-Language: en
+Vary: Accept-Language
+```
+
+- Desteklenen diller sözleşmede yazılır (örneğin `tr` ve `en`) ve bunlardan biri **varsayılan dildir**.
+- Sunucu, header'daki dilleri `q` değerlerine göre sırayla dener: önce tam eşleşme (`en-GB`), sonra ana dil (`en`). Hiçbiri desteklenmiyorsa varsayılan dil kullanılır. Header hiç gelmezse de varsayılan dil kullanılır.
+- Desteklenmeyen bir dil hata değildir; **406 dönmez**, varsayılan dile düşülür.
+- Cevap, hangi dilin kullanıldığını `Content-Language` header'ında söyler.
+- Cevabın içeriği dile göre değişiyorsa `Vary: Accept-Language` döner. Aksi halde bir önbellek Türkçe cevabı İngilizce isteyen kullanıcıya verebilir.
+- Dil `?lang=tr` gibi bir query parametresiyle seçilmez. Tek istisna, header'ın kontrol edilemediği paylaşılan linklerdir (e-postadaki indirme linki gibi).
+
+**Header mı, profil mi?** Kullanıcının profilinde kayıtlı bir dil tercihi olabilir. İki kaynak farklı işlerde kullanılır:
+
+| Durum | Kullanılan dil |
+| --- | --- |
+| Bir isteğe dönen cevap (hata, `notice`, çözümlenmiş içerik) | `Accept-Language`. İstemci bu header'ı kendi arayüz diline göre gönderir |
+| İstek olmadan üretilen içerik (e-posta, push bildirimi, kuyrukta üretilen export) | Kullanıcının profilindeki dil; yoksa kiracının varsayılan dili |
+
+Kullanıcı arayüzde dili değiştirdiğinde istemci hem header'ı değiştirir hem de profil tercihini günceller (`PATCH /me { "language": "en" }`). Böylece arka planda gönderilen e-postalar da yeni dilde gider.
+
+#### Nelerin çevrildiği
+
+| Çevrilir | Çevrilmez |
+| --- | --- |
+| Hatalardaki `title`, `detail`, `errors[].message` | `code`, `field`, `params` |
+| `meta.notice.message` | Enum değerleri (`"CONFIRMED"`) |
+| Sunucunun ürettiği içerik (export dosyası, e-posta, PDF) | Alan adları, ID'ler, tarih ve sayı değerleri |
+| Kullanıcının girdiği çok dilli içerik (aşağıda) | Kullanıcının girdiği tek dilli içerik (sipariş notu, yorum) |
+
+**Enum'ların ekrandaki karşılığı** istemcinin i18n dosyasındadır (`orderStatus.CONFIRMED` → "Onaylandı"). Enum değerleri başka sistemler tarafından da yönetiliyorsa ya da çok sık değişiyorsa, sunucu etiketleri çevrilmiş şekilde bir referans endpoint'inden döner:
+
+```http
+GET /order-statuses
+Accept-Language: tr
+```
+
+```json
+{ "data": [ { "code": "DRAFT", "label": "Taslak" }, { "code": "CONFIRMED", "label": "Onaylandı" } ] }
+```
+
+#### Çok dilli içerik
+
+Ürün adı veya kategori açıklaması gibi içerik birden fazla dilde girilebiliyorsa, okuma ve düzenleme farklı biçimler kullanır.
+
+**Okurken** alan, istenen dile göre çözümlenmiş tek bir string olarak döner. O dilde çeviri yoksa varsayılan dildeki değer döner:
+
+```http
+GET /products/15
+Accept-Language: en
+```
+
+```json
+{ "data": { "id": 15, "name": "Wireless mouse", "description": "2.4 GHz, 3 buttons" } }
+```
+
+**Düzenlerken** (yönetim ekranı) bütün çeviriler `include=translations` ile istenir:
+
+```http
+GET /products/15?include=translations
+```
+
+```json
+{
+  "data": {
+    "id": 15,
+    "name": "Kablosuz mouse",
+    "translations": {
+      "name": { "tr": "Kablosuz mouse", "en": "Wireless mouse" },
+      "description": { "tr": "2.4 GHz, 3 tuşlu", "en": null }
+    }
+  }
+}
+```
+
+Güncelleme JSON Merge Patch ile yapılır; sadece gönderilen dil değişir, `null` gönderilen çeviri silinir:
+
+```http
+PATCH /products/15
+Content-Type: application/merge-patch+json
+
+{ "translations": { "description": { "en": "2.4 GHz, 3 buttons" } } }
+```
+
+- Varsayılan dildeki değer zorunludur; diğer diller isteğe bağlıdır.
+- Dil anahtarları sadece desteklenen dillerden olabilir; `"de"` gelirse `INVALID_ENUM` döner.
+- Her dildeki değer, alanın kendi doğrulama kurallarına tabidir (uzunluk, tek satır vb.).
+
+#### Biçimlendirme, saat dilimi ve arama
+
+- **API değerleri yerelleştirilmiş biçimde döndürmez.** `"1.250,50 ₺"` veya `"20 Kasım 2026"` gibi metinler dönmez; ham değer döner (`"1250.50"`, `"2026-11-20"`). Biçimlendirmeyi istemci, kullanıcının diline göre yapar (`Intl.NumberFormat`, `Intl.DateTimeFormat`).
+- İstisna, sunucunun ürettiği dosyalardır (Excel, PDF, e-posta). Bunlar kullanıcının diline ve saat dilimine göre biçimlendirilir. Export isteği bu bilgileri açıkça taşıyabilir: `{ "locale": "tr-TR", "timeZone": "Europe/Istanbul" }`.
+- **Dil ile saat dilimi ayrı şeylerdir.** Saat dilimi `Accept-Language`'den çıkarılmaz. "Bugün", "yarından itibaren" veya "bu ay" gibi hesaplar için kullanıcının profilindeki IANA saat dilimi (`Europe/Istanbul`) kullanılır; profilde yoksa kiracının saat dilimi kullanılır.
+- **Türkçe karakterlere dikkat:** Büyük-küçük harf duyarsız arama ve isme göre sıralama, dile uygun collation ile yapılır. `q=istanbul` araması "İstanbul" kaydını bulmalı; "ı/I" ve "i/İ" dönüşümleri doğru yapılmalıdır. Varsayılan (İngilizce) kurallarla yapılan `LOWER()` bu harflerde yanlış sonuç verir.
+
+## 9. İstek doğrulama
+
+İstekle gelen her alan sunucuda doğrulanır: gövde, query parametreleri, path parametreleri ve header'lar. İstemcideki doğrulama kullanıcı deneyimi içindir; güvenlik ve veri bütünlüğü sunucudaki doğrulamaya dayanır. Doğrulanmadan iş mantığına veya veritabanına ulaşan tek bir alan kalmaz.
+
+### Genel kurallar
+
+- **Her alanın bir sınırı vardır.** Her string'in en kısa ve en uzun uzunluğu, her sayının en küçük ve en büyük değeri, her dizinin en fazla eleman sayısı tanımlıdır. "Veritabanı kolonu zaten 255 karakter" bir sınır değildir; sınır iş kuralından gelir.
+- **Sınır, alanın ne olduğuna göre seçilir.** Ürün adı ile sipariş notu ikisi de string'dir ama aynı kuralları almaz (aşağıdaki örnek tablo).
+- **Tüm hatalar tek seferde döner.** İlk hatada durulmaz. Kullanıcı formu bir kez düzeltip tekrar gönderebilmelidir; bu yüzden bütün alan hataları `errors[]` içinde birlikte döner.
+- **Doğrulama iki aşamalıdır.** Önce yapı doğrulanır: tip, zorunluluk, uzunluk, format, aralık. Bu aşama veritabanına gitmez. Ardından kayıt gerektiren kurallar kontrol edilir: referans verilen kayıt var mı, aynı kiracıya mı ait. İkinci aşama, birinci aşama temiz geçerse çalışır.
+- **Bilinmeyen gövde alanları reddedilir.** Şemada olmayan bir alan `UNKNOWN_FIELD` hatası alır. Bu, yazım hatalarını (`delivery_date`) yakalar ve mass assignment'ı engeller (bölüm 13). Bilinmeyen query parametreleri ise yok sayılır (bölüm 7).
+- **Sessiz düzeltme yapılmaz.** Sunucu, string'lerin başındaki ve sonundaki boşlukları kırpar ve e-postayı küçük harfe çevirir. Bunun dışında değeri değiştirmez: fazla uzun metni kesmez, sınır dışı sayıyı sınıra çekmez, hata döner. Kırpıldıktan sonra boş kalan zorunlu bir alan `REQUIRED` alır.
+- **Status kodu bölüm 4'e göre seçilir.** Gövde okunamıyorsa (bozuk JSON) veya bir alanın tipi yanlışsa (`"quantity": "iki"`) **400** döner. Tip doğru ama değer kurala uymuyorsa **422** döner. İki durumda da sorunlu alanlar `errors[]` içinde gösterilir.
+
+### Tipe göre kurallar
+
+| Tip | Her zaman kontrol edilenler | Not |
+| --- | --- | --- |
+| String | `minLength`, `maxLength`; kırpıldıktan sonra boş mu; kontrol karakteri (`\u0000` gibi) içeriyor mu | Tek satırlık alanlarda satır sonu reddedilir. Not ve açıklama gibi çok satırlı alanlarda izin verilir |
+| Formatlı string | Regex veya bilinen bir format: e-posta, telefon, IBAN, SKU, posta kodu | Regex her zaman başa ve sona bağlanır: `^...$` |
+| Tam sayı | `minimum`, `maximum`; ondalıklı değer gelirse reddedilir | `"quantity": 2.5` → 400 `INVALID_TYPE` |
+| Ondalık ve para | İşaret (pozitif mi), üst sınır, ondalık hane sayısı | `"amount": "10.999"` → `INVALID_SCALE` (TRY için en fazla 2 hane) |
+| Tarih ve zaman | Format; bugüne göre izin verilen aralık; başlangıç ≤ bitiş; aralığın en fazla ne kadar uzun olabileceği | Doğum tarihi gelecekte olamaz; rapor aralığı en fazla 1 yıl |
+| Enum | Sadece tanımlı değerler; büyük-küçük harfe duyarlı | `"gold"` → `INVALID_ENUM`, doğrusu `"GOLD"` |
+| Boolean | Sadece `true` / `false` | `"true"`, `1`, `"Y"` → 400 `INVALID_TYPE` |
+| ID ve referans | Format (pozitif sayı, geçerli ULID); kayıt var mı; aynı kiracıya mı ait | Gövdedeki referans bulunamazsa 422 `NOT_FOUND`; path'teki ID bulunamazsa 404 |
+| Dizi | `minItems`, `maxItems`; tekrar eden eleman; her eleman ayrıca doğrulanır | Hata yolu elemanı gösterir: `items[2].quantity` |
+| İç içe nesne | Nesnenin kendisi zorunlu mu; içindeki her alan kendi kuralıyla | Adres gönderildiyse `line1`, `city`, `postalCode` zorunludur |
+| URL | `https` şeması; en fazla 2048 karakter | Sunucu bu adrese istek atacaksa iç ağ adresleri (`localhost`, `10.x`, `169.254.x`) reddedilir (SSRF) |
+| Dosya | Boyut, içeriğe göre gerçek tip | Bölüm 11 |
+
+### Sınırlar iş kuralından gelir
+
+Aşağıdaki tablo tipik bir müşteri ve sipariş sistemi için örnektir. Sayılar üründen ürüne değişir; önemli olan her alan için böyle bir kararın verilmiş ve sözleşmede ya da DTO'da yazılı olmasıdır.
+
+| Alan | Kural | Neden |
+| --- | --- | --- |
+| `fullName` | 2–100 karakter, tek satır, en az bir harf içerir | Tek harfli ya da sadece rakamdan oluşan isim gerçek bir isim değildir |
+| `email` | En fazla 254 karakter, e-posta formatı, küçük harfe çevrilir | 254, RFC 5321'den gelen pratik sınırdır |
+| `phone` | E.164: `^\+[1-9][0-9]{7,14}$` | Ülke kodu olmayan numaraya SMS gönderilemez |
+| `birthDate` | `YYYY-MM-DD`; 1900-01-01'den sonra; bugünden en az 18 yıl önce | Yaş sınırı bir iş kuralıdır |
+| `taxNumber` | TCKN ise 11 hane ve kontrol hanesi algoritması; VKN ise 10 hane | Biçimi doğru ama kontrol hanesi yanlış numara da reddedilir |
+| `iban` | Boşluklar kırpılır; `^TR[0-9]{24}$`; mod-97 kontrolü | Yanlış IBAN'a yapılan ödeme geri döner |
+| `password` | 12–128 karakter; sık kullanılan şifreler listesinde olmamalı | Üst sınır, hash fonksiyonuna devasa girdi gönderilmesini engeller |
+| `sku` | `^[A-Z0-9-]{3,32}$` | Barkod ve depo sistemleri bu biçimi bekler |
+| `productName` | 2–150 karakter, tek satır | Listeye ve fatura satırına sığmalıdır |
+| `description` | 0–5000 karakter, çok satırlı; HTML kabul edilmez | Zengin metin gerekiyorsa ayrı bir alan açılır ve sanitize edilir |
+| `price.amount` | `0`'dan büyük, en fazla `9999999.99`, en fazla 2 ondalık hane | Negatif fiyatı ve fazladan yazılmış sıfırları yakalar |
+| `items` | 1–100 eleman; aynı `productId` iki kez yer almaz | Boş sipariş anlamsızdır; aynı ürün iki kez değil, adetle ifade edilir |
+| `items[].quantity` | Tam sayı, 1–999 | 0 adet anlamsızdır; 10.000 adet büyük ihtimalle yazım hatasıdır |
+| `discountPercent` | 0–100, en fazla 2 ondalık hane | %150 indirim olmaz |
+| `deliveryDate` | Yarından başlayarak en fazla 90 gün sonrası | Geçmiş tarih ya da planlanamayacak kadar uzak tarih reddedilir |
+| `note` | 0–500 karakter, çok satırlı | Kargo etiketine basılır |
+| `reason` (iptal) | 5–500 karakter | "x" gibi anlamsız gerekçeleri engeller |
+| `createdFrom` / `createdTo` (query) | Geçerli tarih; `from ≤ to`; aralık en fazla 366 gün | Sınırsız aralık rapor sorgusunu ağırlaştırır |
+| `q` (query) | 2–100 karakter | Tek karakterlik arama bütün tabloyu tarar |
+| `Idempotency-Key` (header) | UUID formatı | Rastgele string'ler çakışabilir |
+
+### Alanlar arası kurallar
+
+Bazı kurallar tek bir alana değil, birkaç alanın birlikte durumuna bağlıdır. Bu hatalar da alan bazında döner; `field`, kullanıcının düzeltmesi gereken alanı gösterir.
+
+| Kural | `field` · `code` |
+| --- | --- |
+| `endDate`, `startDate`'ten sonra olmalı | `endDate` · `MUST_BE_AFTER` |
+| `paymentMethod` `BANK_TRANSFER` ise `iban` zorunlu | `iban` · `REQUIRED` |
+| `shippingMethod` `PICKUP` ise `shippingAddress` gönderilmez | `shippingAddress` · `MUST_BE_NULL` |
+| `minPrice` ≤ `maxPrice` | `maxPrice` · `MUST_BE_AFTER_OR_EQUAL` |
+| İndirim tutarı sipariş toplamını aşamaz | `discount.amount` · `OUT_OF_RANGE` |
+
+**Doğrulama mı, durum mu?** Aynı istek başka bir zamanda geçebilecekse sorun verinin değil, kaynağın durumunun sorunudur. Stok yetersizliği, zaten kayıtlı bir e-posta veya başka bir durumdaki sipariş 409 döner ve hata kataloğundaki kodu kullanır (`INSUFFICIENT_STOCK`, `DUPLICATE_EMAIL`). Doğrulama sadece gönderilen verinin kendisine bakar.
+
+### Alan hata kodları
+
+Alan hataları da sabit kodlar taşır. Sınır değerleri `params` içinde döner; böylece istemci mesajı kendi dilinde üretebilir ("En az {min} karakter olmalı").
+
+| code | Anlamı | params |
+| --- | --- | --- |
+| `REQUIRED` | Zorunlu alan gelmedi, `null` geldi ya da kırpıldıktan sonra boş kaldı | |
+| `INVALID_TYPE` | Tip yanlış (sayı yerine metin, tam sayı yerine ondalık) | `expected` |
+| `TOO_SHORT` / `TOO_LONG` | String uzunluğu sınırın dışında | `min` / `max` |
+| `OUT_OF_RANGE` | Sayı veya tarih izin verilen aralığın dışında | `min`, `max` |
+| `INVALID_FORMAT` | Format veya regex uymuyor | `format` ya da `pattern` |
+| `INVALID_CHECKSUM` | Biçim doğru ama kontrol hanesi yanlış (TCKN, IBAN) | |
+| `INVALID_SCALE` | Ondalık hane sayısı fazla | `maxScale` |
+| `INVALID_ENUM` | Tanımlı olmayan değer | `allowed` |
+| `TOO_FEW_ITEMS` / `TOO_MANY_ITEMS` | Dizideki eleman sayısı sınırın dışında | `min` / `max` |
+| `DUPLICATE_ITEM` | Dizide tekrar eden eleman | |
+| `UNKNOWN_FIELD` | Şemada olmayan alan | |
+| `MUST_BE_AFTER` / `MUST_BE_AFTER_OR_EQUAL` | Alanlar arası sıra kuralı | `other` |
+| `MUST_BE_NULL` | Bu koşulda gönderilmemesi gereken alan | |
+| `NOT_FOUND` | Referans verilen kayıt yok ya da kullanıcı onu göremiyor | |
+
+Genel kod yeterince açık değilse daha anlamlı bir kod kullanılabilir (`DATE_IN_PAST`, `UNDERAGE`). Yeni kodlar da hata kataloğuna eklenir.
+
+### Örnek: birçok hatası olan bir istek
+
+```http
+POST /api/v1/customers
+Content-Type: application/json
+
+{
+  "fullName": " A ",
+  "email": "ayse@example",
+  "phone": "05321234567",
+  "birthDate": "2015-03-10",
+  "taxNumber": "12345678901",
+  "segment": "gold",
+  "marketingConsent": true,
+  "addresses": [
+    { "type": "SHIPPING", "line1": "  ", "city": "İstanbul", "postalCode": "3400", "countryCode": "TR" }
+  ],
+  "role": "ADMIN"
+}
+```
+
+```http
+HTTP/1.1 422 Unprocessable Content
+Content-Type: application/problem+json
+
+{
+  "type": "https://errors.example.com/validation",
+  "title": "Doğrulama hatası",
+  "status": 422,
+  "code": "VALIDATION_FAILED",
+  "detail": "9 alan geçersiz.",
+  "traceId": "01JD4A2B7N5X3",
+  "errors": [
+    { "field": "fullName", "code": "TOO_SHORT", "message": "Ad soyad en az 2 karakter olmalı.",
+      "params": { "min": 2 } },
+    { "field": "email", "code": "INVALID_FORMAT", "message": "Geçerli bir e-posta adresi girin.",
+      "params": { "format": "email" } },
+    { "field": "phone", "code": "INVALID_FORMAT", "message": "Telefon ülke koduyla girilmeli (+90...).",
+      "params": { "format": "e164" } },
+    { "field": "birthDate", "code": "UNDERAGE", "message": "18 yaşından küçükler kayıt olamaz.",
+      "params": { "max": "2008-12-04" } },
+    { "field": "taxNumber", "code": "INVALID_CHECKSUM", "message": "T.C. kimlik numarası geçersiz." },
+    { "field": "segment", "code": "INVALID_ENUM", "message": "Geçersiz segment.",
+      "params": { "allowed": ["STANDARD", "SILVER", "GOLD"] } },
+    { "field": "addresses[0].line1", "code": "REQUIRED", "message": "Adres satırı zorunlu." },
+    { "field": "addresses[0].postalCode", "code": "INVALID_FORMAT", "message": "Posta kodu 5 haneli olmalı.",
+      "params": { "pattern": "^[0-9]{5}$" } },
+    { "field": "role", "code": "UNKNOWN_FIELD", "message": "Bu alan kabul edilmiyor." }
+  ]
+}
+```
+
+Dikkat edilecek noktalar:
+
+- `fullName` kırpıldıktan sonra `"A"` olur ve uzunluk kontrolü bu değere yapılır.
+- `addresses[0].line1` sadece boşluktan oluştuğu için kırpıldıktan sonra boş kalır ve `REQUIRED` alır.
+- `segment` büyük-küçük harfe duyarlıdır; `"gold"` geçmez.
+- `role` müşteri oluşturma şemasında yoktur. Sessizce yok sayılmaz, reddedilir.
+- `marketingConsent` gibi doğru gelen alanlar listede yer almaz.
+
+### Örnek: tip hatası (400)
+
+```http
+POST /api/v1/orders
+Content-Type: application/json
+
+{ "customerId": "yedi", "items": [ { "productId": 15, "quantity": 2.5 } ] }
+```
+
+```http
+HTTP/1.1 400 Bad Request
+Content-Type: application/problem+json
+
+{
+  "type": "https://errors.example.com/malformed-request",
+  "title": "İstek okunamadı",
+  "status": 400,
+  "code": "MALFORMED_REQUEST",
+  "traceId": "01JD4A9F2Q8L1",
+  "errors": [
+    { "field": "customerId", "code": "INVALID_TYPE", "message": "Sayı olmalı.", "params": { "expected": "integer" } },
+    { "field": "items[0].quantity", "code": "INVALID_TYPE", "message": "Tam sayı olmalı.", "params": { "expected": "integer" } }
+  ]
+}
+```
+
+### Kuralları nerede yazmalı?
+
+Sözleşme varsa yapısal kurallar şemaya yazılır. Böylece hem sunucu hem istemci aynı kuralları kullanır:
+
+```yaml
+CustomerCreateRequest:
+  type: object
+  additionalProperties: false          # bilinmeyen alan → UNKNOWN_FIELD
+  required: [fullName, email, phone, segment, addresses]
+  properties:
+    fullName:  { type: string, minLength: 2, maxLength: 100 }
+    email:     { type: string, format: email, maxLength: 254 }
+    phone:     { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
+    birthDate:
+      type: [string, 'null']
+      format: date
+      description: En az 18 yaş. 1900-01-01'den önce olamaz.
+    taxNumber:
+      type: string
+      pattern: '^[0-9]{10,11}$'
+      description: 11 hane ise TCKN kontrol hanesi algoritması uygulanır.
+    segment:   { type: string, enum: [STANDARD, SILVER, GOLD] }
+    marketingConsent: { type: boolean, default: false }
+    addresses:
+      type: array
+      minItems: 1
+      maxItems: 5
+      items: { $ref: '#/components/schemas/AddressInput' }
+```
+
+- Şemaya yazılamayan kurallar (kontrol hanesi, yaş, alanlar arası kurallar, veritabanı kontrolleri) `description` alanında anlatılır ve kodda uygulanır.
+- Sözleşme yoksa aynı kurallar istek DTO'su üzerinde tanımlanır: Java'da Bean Validation (`@Size`, `@Pattern`, `@Min`, `@Valid`), TypeScript'te zod veya class-validator, Go'da go-playground/validator.
+- Kurallar controller veya service içinde dağınık `if` blokları olarak yazılmaz. Yapısal kurallar DTO'da, kayıt gerektiren kurallar tek bir doğrulama katmanında durur.
+- Her kuralın sınır değerleri test edilir. Örneğin `maxLength: 100` için 100 karakter geçmeli, 101 karakter `TOO_LONG` almalıdır.
+
+## 10. Eşzamanlılık ve tekrar güvenliği
 
 İki kullanıcının aynı kaydı aynı anda değiştirmesi ve ağ hatası yüzünden aynı isteğin iki kez gelmesi, her API'nin er geç karşılaşacağı iki durumdur. İkisinin de standart bir çözümü vardır.
 
@@ -567,7 +964,7 @@ POST /orders/batch-cancel
 - "Hepsi ya da hiçbiri" davranışı gerekiyorsa bu bir toplu işlem değil, tek bir işlemdir ve tek bir status döner.
 - Toplu işlemlerde `If-Match` kullanılmaz. Bu sırada değişmiş bir kayıt, o kalem için başarısız sayılır.
 
-## 10. Asenkron işler, dosyalar ve olaylar
+## 11. Asenkron işler, dosyalar ve olaylar
 
 Bir istek birkaç saniyeden uzun sürebilecekse (rapor üretme, toplu içe aktarma, video işleme) HTTP isteğinin içinde yapılmaz. İş kuyruğa alınır ve istemciye hemen cevap döner.
 
@@ -577,13 +974,13 @@ Bir istek birkaç saniyeden uzun sürebilecekse (rapor üretme, toplu içe aktar
 POST /exports
 Idempotency-Key: 9a7e...
 
-{ "type": "order_list", "format": "xlsx", "filters": { "createdFrom": "2026-10-01", "createdTo": "2026-10-31" } }
+{ "type": "ORDER_LIST", "format": "XLSX", "filters": { "createdFrom": "2026-10-01", "createdTo": "2026-10-31" } }
 
 HTTP/1.1 202 Accepted
 Location: /exports/91
 Retry-After: 3
 
-{ "data": { "id": 91, "status": "queued", "progressPercent": 0 } }
+{ "data": { "id": 91, "status": "QUEUED", "progressPercent": 0 } }
 ```
 
 ```http
@@ -592,13 +989,13 @@ GET /exports/91
 HTTP/1.1 200 OK
 Retry-After: 3
 
-{ "data": { "id": 91, "status": "processing", "progressPercent": 40 } }
+{ "data": { "id": 91, "status": "PROCESSING", "progressPercent": 40 } }
 ```
 
 ```http
 GET /exports/91
 
-{ "data": { "id": 91, "status": "completed", "fileName": "siparisler-2026-10.xlsx",
+{ "data": { "id": 91, "status": "COMPLETED", "fileName": "siparisler-2026-10.xlsx",
             "expiresAt": "2026-11-27T09:30:00Z" } }
 ```
 
@@ -609,7 +1006,7 @@ HTTP/1.1 302 Found
 Location: https://storage.example.com/exports/91.xlsx?signature=...&expires=...
 ```
 
-- İş durumları: `queued`, `processing`, `completed`, `failed`, `cancelled`, `expired`.
+- İş durumları: `QUEUED`, `PROCESSING`, `COMPLETED`, `FAILED`, `CANCELLED`, `EXPIRED`.
 - İş devam ederken `Retry-After` ne kadar sonra tekrar sorulacağını önerir.
 - Hazır olmayan bir dosya istenirse 409, süresi dolmuş bir dosya istenirse 410 döner.
 - İş bittiğinde kullanıcıya bildirim veya e-posta gönderilebilir; böylece istemcinin sürekli sorgulaması gerekmez.
@@ -654,7 +1051,7 @@ API bir işlem sonucunda başka bir sisteme haber veriyorsa (e-posta, mesaj kuyr
 - **Webhook alma:** Gelen webhook'lar HMAC imzasıyla doğrulanır. İmza geçersizse 401 döner. Geçerliyse istek hızlıca kaydedilip 200 dönülür; asıl işleme kuyrukta yapılır.
 - **Webhook gönderme:** API kendisi webhook gönderiyorsa her olayın benzersiz bir `id`'si, `type` alanı ve `occurredAt` zamanı olur. Gövde HMAC ile imzalanır ve başarısız gönderimler artan aralıklarla (exponential backoff) tekrar denenir.
 
-## 11. Birden fazla kaynaktan veri toplama ve döngüsel ilişkiler
+## 12. Birden fazla kaynaktan veri toplama ve döngüsel ilişkiler
 
 Bir ekran birden fazla kaynaktan veri istediğinde üç yol vardır: istemcinin paralel çağrı yapması, `include` ile ilişkili kayıtları gömmek ya da o ekrana özel bir görünüm endpoint'i yazmak. Seçim, verinin kaç kaynaktan geldiğine ve kaynakların aynı veritabanında mı yoksa farklı servislerde mi olduğuna bağlıdır.
 
@@ -688,7 +1085,7 @@ Birçok farklı ekran aynı verilerin farklı birleşimlerini istiyorsa GraphQL 
 ```http
 GET /customers/7
 GET /orders?customerId=7&sort=-createdAt&size=5
-GET /tickets?customerId=7&status=open
+GET /tickets?customerId=7&status=OPEN
 ```
 
 - İstekler sırayla değil, aynı anda atılır. Her bölüm kendi yükleniyor ve hata durumunu gösterir.
@@ -706,8 +1103,8 @@ GET /orders/42?include=items.product,customer
 {
   "data": {
     "id": 42,
-    "status": "confirmed",
-    "customer": { "id": 7, "name": "Ayşe Yılmaz", "email": "ayse@example.com", "segment": "gold" },
+    "status": "CONFIRMED",
+    "customer": { "id": 7, "name": "Ayşe Yılmaz", "email": "ayse@example.com", "segment": "GOLD" },
     "items": [
       { "id": 301, "quantity": 2,
         "product": { "id": 15, "name": "Kablosuz mouse", "sku": "MS-15", "imageUrl": "https://..." } }
@@ -741,18 +1138,18 @@ GET /views/customer-360/7
   "data": {
     "profile": {
       "id": 7, "name": "Ayşe Yılmaz", "email": "ayse@example.com",
-      "segment": "gold", "customerSince": "2023-04-12"
+      "segment": "GOLD", "customerSince": "2023-04-12"
     },
     "orders": {
       "totalCount": 38,
       "lifetimeValue": { "amount": "48210.00", "currency": "TRY" },
       "recent": [
-        { "id": 42, "status": "confirmed", "total": { "amount": "1050.00", "currency": "TRY" },
+        { "id": 42, "status": "CONFIRMED", "total": { "amount": "1050.00", "currency": "TRY" },
           "createdAt": "2026-11-20T09:30:00Z" }
       ]
     },
     "openTickets": [
-      { "id": 913, "subject": "Kargo gecikti", "priority": "high",
+      { "id": 913, "subject": "Kargo gecikti", "priority": "HIGH",
         "order": { "id": 40 }, "openedAt": "2026-11-18T16:05:00Z" }
     ],
     "billing": {
@@ -768,13 +1165,13 @@ GET /views/customer-360/7
   },
   "meta": {
     "sections": {
-      "profile": "ok", "orders": "ok", "openTickets": "ok",
-      "billing": "ok", "reviews": "ok", "loyalty": "unavailable"
+      "profile": "OK", "orders": "OK", "openTickets": "OK",
+      "billing": "OK", "reviews": "OK", "loyalty": "UNAVAILABLE"
     },
-    "notices": [
-      { "code": "SECTION_UNAVAILABLE", "level": "warning", "field": "loyalty",
-        "message": "Sadakat bilgisi şu anda alınamadı." }
-    ],
+    "notice": {
+      "code": "SECTION_UNAVAILABLE", "level": "WARNING", "field": "loyalty",
+      "message": "Sadakat bilgisi şu anda alınamadı."
+    },
     "generatedAt": "2026-11-20T09:31:02Z"
   }
 }
@@ -795,9 +1192,9 @@ Kaynaklardan biri cevap vermezse ne olacağı, sözleşmede bölüm bazında yaz
 | --- | --- |
 | Kritik kaynak (profil) bulunamadı | 404 |
 | Kritik kaynak cevap vermedi | 502, 503 veya 504; tüm istek başarısız |
-| Kritik olmayan bir kaynak cevap vermedi | 200; o bölüm `null`, `meta.sections` içinde `unavailable`, `meta.notices` içinde uyarı |
-| Kullanıcının bir bölümü görme yetkisi yok | 200; o bölüm `null`, `meta.sections` içinde `forbidden` |
-| Kaynak cevap verdi ama veri yok | 200; boş liste `[]` veya sıfır değerler, durum `ok` |
+| Kritik olmayan bir kaynak cevap vermedi | 200; o bölüm `null`, `meta.sections` içinde `UNAVAILABLE`, `meta.notice` içinde uyarı. Birden fazla bölüm alınamadıysa tek bir özet uyarı döner; hangi bölümlerin eksik olduğu `meta.sections` içindedir |
+| Kullanıcının bir bölümü görme yetkisi yok | 200; o bölüm `null`, `meta.sections` içinde `FORBIDDEN` |
+| Kaynak cevap verdi ama veri yok | 200; boş liste `[]` veya sıfır değerler, durum `OK` |
 
 Buradaki ince ama önemli ayrım şudur: **`null` "alınamadı", `[]` "yok" demektir.** İstemci birinde "şu an gösterilemiyor, tekrar dene", diğerinde "açık talep yok" yazar. İkisini karıştırmak, temsilcinin müşteriye yanlış bilgi vermesine yol açar.
 
@@ -829,7 +1226,7 @@ CustomerRef:           # başka bir kaydın içinde göründüğünde
 Bazen iki kayıt birbiri olmadan oluşturulamaz. Örneğin üye olmadan alışveriş yapan biri için sipariş bir müşteriye, müşteri kaydı da ilk siparişe bağlıdır. İki çözüm vardır:
 
 - **Tek istekte birlikte oluştur.** Bağımlı kayıtları kapsayan bir işlem endpoint'i yazılır ve hepsi tek bir transaction'da oluşturulur: `POST /checkouts { "customer": {...}, "shippingAddress": {...}, "items": [...] }` → `201` ve oluşan `customerId` ile `orderId`.
-- **Taslak oluştur, sonra bağla.** Kayıtlardan biri eksik alanlarla `draft` olarak oluşturulur, diğeri ona bağlanır ve son adımda taslak tamamlanır. Bu yol, adımların farklı ekranlarda veya farklı zamanlarda yapıldığı akışlar için uygundur.
+- **Taslak oluştur, sonra bağla.** Kayıtlardan biri eksik alanlarla `DRAFT` olarak oluşturulur, diğeri ona bağlanır ve son adımda taslak tamamlanır. Bu yol, adımların farklı ekranlarda veya farklı zamanlarda yapıldığı akışlar için uygundur.
 
 İstemcinin iki ayrı isteği sırayla atması ve aradaki hatayı kendisinin toparlaması beklenmez.
 
@@ -853,13 +1250,13 @@ Sipariş servisi müşteri adını göstermek için müşteri servisini, müşte
 | Aynı servis, yakın ilişki (sipariş + kalemler) | `include`, derinlik en fazla 2 |
 | Farklı servisler, tek ekran | Görünüm endpoint'i veya BFF |
 | 2–3 bağımsız bölüm | İstemci paralel çağırır |
-| Bir bölüm alınamadı | 200, bölüm `null`, `meta.sections` ve `notices` |
+| Bir bölüm alınamadı | 200, bölüm `null`, `meta.sections` ve `notice` |
 | İki yönlü ilişki | Tam ve özet şema; geri referans her zaman özet |
 | Birbirine bağımlı oluşturma | Tek işlem endpoint'i veya taslak ve bağlama |
 | Servisler birbirini çağırıyor | Olaylar ve okuma için kopya veri |
 | Listede her satır için ilişkili kayıt | Toplu yükleme veya `?ids=` endpoint'i |
 
-## 12. Güvenlik, yetki ve limitler
+## 13. Güvenlik, yetki ve limitler
 
 ### Kimlik doğrulama
 
@@ -911,7 +1308,7 @@ Limit aşılırsa `429` ve `Retry-After` header'ı döner.
 - Şifre, token, kart numarası gibi hassas alanlar loglanmaz; loglarda maskelenir.
 - `GET /health` (liveness) ve `GET /ready` (veritabanı, kuyruk ve depolama bağlantıları) kimlik doğrulama gerektirmez ve iç detay dönmez.
 
-## 13. API ayrımı ve versiyonlama
+## 14. API ayrımı ve versiyonlama
 
 ### Ne zaman ayrı bir API?
 
@@ -949,7 +1346,12 @@ Major versiyon URL'de yer alır: `/api/v1`. Küçük ve geriye uyumlu değişikl
 | Bir hatanın status kodunu değiştirmek | Evet |
 | Varsayılan sıralamayı veya sayfa boyutunu değiştirmek | Evet |
 
-**Kırıcı bir değişiklik gerektiğinde:**
+**Ne zaman yeni versiyon gerekir?** Geriye uyumluluk tercih edilir ama zorunlu değildir. Karar, API'yi kimin kullandığına bağlıdır:
+
+- API'yi sadece aynı ekibin, birlikte deploy edilen istemcisi kullanıyorsa (örneğin tek bir web frontend'i), kırıcı değişiklik yapılabilir. Backend ve frontend aynı sürümde birlikte güncellenir; yeni versiyon açmaya gerek yoktur.
+- API'yi senin kontrol etmediğin istemciler kullanıyorsa (mobil uygulama, dış entegrasyon, başka ekip), kırıcı değişiklik eski istemcileri bozar. Bu durumda aşağıdaki süreç uygulanır. Mobil uygulamalarda dikkatli olmak gerekir: kullanıcılar uygulamayı güncellemeyebilir ve eski sürüm aylarca çalışmaya devam eder.
+
+**Dışarıdan kullanılan bir API'de kırıcı değişiklik gerektiğinde:**
 
 1. Yeni davranış `/v2` altında yayımlanır; `/v1` çalışmaya devam eder.
 2. Eski endpoint'ler `Deprecation` ve `Sunset` header'larıyla işaretlenir: `Sunset: Wed, 30 Jun 2027 00:00:00 GMT`.
@@ -958,11 +1360,18 @@ Major versiyon URL'de yer alır: `/api/v1`. Küçük ve geriye uyumlu değişikl
 
 **İstemciler için kural:** Bilinmeyen alanlar yok sayılır. Bilinmeyen bir enum değeri genel bir "diğer" durumu olarak gösterilir, uygulama çökmez.
 
-## 14. Sözleşme önce iş akışı ve araçlar
+## 15. Sözleşme ve araçlar
 
-API'nin tek doğru kaynağı bir OpenAPI dosyasıdır. Bir değişiklik önce bu dosyaya, sonra koda yansır; hiçbir zaman tersi olmaz.
+Bir OpenAPI sözleşmesi olması önerilir ama zorunlu değildir. Sözleşmeye iki yoldan ulaşılır:
 
-### Akış
+| Yol | Nasıl | Ne zaman uygun |
+| --- | --- | --- |
+| Contract-first | Sözleşme elle yazılır; kod ve istemci ondan üretilir | Frontend ve backend paralel geliştiriliyor; birden fazla istemci veya dış entegrasyon var; API birden fazla dilde yazılıyor |
+| Code-first | Kod yazılır; sözleşme koddan üretilir (springdoc, NestJS Swagger, FastAPI, swag) | Tek ekip ve tek istemci var; hızlı ilerlemek önemli |
+
+Hangi yol seçilirse seçilsin kural aynıdır: yayımlanan sözleşme gerçek davranışı anlatır. Code-first'te sözleşme CI'da koddan üretilir ve elle düzenlenmez.
+
+### Contract-first akışı
 
 1. **Sözleşmeyi yaz.** Endpoint'ler, istek ve cevap şemaları, hata cevapları ve kurallar (`description` alanlarında) OpenAPI dosyasına yazılır.
 2. **Gözden geçir.** Sözleşme bir pull request olarak açılır. Frontend ve backend geliştiricileri kod yazılmadan önce üzerinde anlaşır.
@@ -1010,7 +1419,7 @@ OpenAPI 3.1'i destekleme düzeyi araçtan araca değişir. Özellikle `type: [st
 - Listelerde izin verilen sıralama alanları, varsayılan sıralama ve filtreler.
 - Yetki gereksinimi (hangi rol veya yetki).
 
-## 15. Uçtan uca örnek: sipariş kaynağı
+## 16. Uçtan uca örnek: sipariş kaynağı
 
 Aşağıdaki set, bu rehberdeki kuralların bir kaynak üzerinde birlikte nasıl uygulandığını gösterir. Yeni bir kaynak tasarlarken şablon olarak kullanılabilir.
 
@@ -1022,10 +1431,10 @@ Aşağıdaki set, bu rehberdeki kuralların bir kaynak üzerinde birlikte nasıl
 | POST | `/orders` | Oluştur (`Idempotency-Key` zorunlu) | 201 |
 | GET | `/orders/{id}` | Detay (ETag döner) | 200 |
 | PATCH | `/orders/{id}` | Kısmi güncelle (`If-Match` zorunlu) | 200 |
-| DELETE | `/orders/{id}` | Sil (sadece `draft` durumunda) | 204 |
-| POST | `/orders/{id}/confirm` | draft → confirmed | 200 |
-| POST | `/orders/{id}/cancel` | confirmed → cancelled (gerekçe zorunlu) | 200 |
-| POST | `/orders/{id}/ship` | confirmed → shipped | 200 |
+| DELETE | `/orders/{id}` | Sil (sadece `DRAFT` durumunda) | 204 |
+| POST | `/orders/{id}/confirm` | DRAFT → CONFIRMED | 200 |
+| POST | `/orders/{id}/cancel` | CONFIRMED → CANCELLED (gerekçe zorunlu) | 200 |
+| POST | `/orders/{id}/ship` | CONFIRMED → SHIPPED | 200 |
 | GET | `/orders/{id}/items` | Kalemler (sayfalamasız, en fazla 100) | 200 |
 | GET | `/orders/{id}/activity` | Değişiklik geçmişi (cursor) | 200 |
 | POST | `/orders/batch-cancel` | Toplu iptal (kalem bazında sonuç) | 200 |
@@ -1055,13 +1464,14 @@ Accept-Language: tr
 HTTP/1.1 201 Created
 Location: /api/v1/orders/42
 ETag: "1"
+Content-Language: tr
 X-Request-Id: 01JD3K9Z6Q2W8
 Content-Type: application/json
 
 {
   "data": {
     "id": 42,
-    "status": "draft",
+    "status": "DRAFT",
     "customer": { "id": 7, "name": "Ayşe Yılmaz" },
     "items": [
       { "id": 301, "product": { "id": 15, "name": "Kablosuz mouse" }, "quantity": 2,
@@ -1072,7 +1482,7 @@ Content-Type: application/json
     "total": { "amount": "1050.00", "currency": "TRY" },
     "deliveryDate": "2026-11-25",
     "note": "Kapıya bırakın",
-    "allowedActions": ["edit", "delete", "confirm"],
+    "allowedActions": ["EDIT", "DELETE", "CONFIRM"],
     "version": 1,
     "createdAt": "2026-11-20T09:30:00Z",
     "updatedAt": "2026-11-20T09:30:00Z"
@@ -1083,15 +1493,15 @@ Content-Type: application/json
 ### Listeleme
 
 ```http
-GET /api/v1/orders?status=confirmed&status=shipped&createdFrom=2026-11-01&sort=-total&page=1&size=2
+GET /api/v1/orders?status=CONFIRMED&status=SHIPPED&createdFrom=2026-11-01&sort=-total&page=1&size=2
 ```
 
 ```json
 {
   "data": [
-    { "id": 40, "status": "shipped", "customer": { "id": 3, "name": "Mehmet Kaya" },
+    { "id": 40, "status": "SHIPPED", "customer": { "id": 3, "name": "Mehmet Kaya" },
       "total": { "amount": "8900.00", "currency": "TRY" }, "createdAt": "2026-11-12T14:02:00Z" },
-    { "id": 38, "status": "confirmed", "customer": { "id": 7, "name": "Ayşe Yılmaz" },
+    { "id": 38, "status": "CONFIRMED", "customer": { "id": 7, "name": "Ayşe Yılmaz" },
       "total": { "amount": "3200.00", "currency": "TRY" }, "createdAt": "2026-11-08T10:45:00Z" }
   ],
   "meta": {
@@ -1110,12 +1520,12 @@ If-Match: "1"
 
 ```json
 {
-  "data": { "id": 42, "status": "confirmed", "allowedActions": ["cancel", "ship"], "version": 2, "...": "..." },
+  "data": { "id": 42, "status": "CONFIRMED", "allowedActions": ["CANCEL", "SHIP"], "version": 2, "...": "..." },
   "meta": {
-    "notices": [
-      { "code": "STOCK_LOW", "level": "warning", "message": "Kablosuz mouse stokta 2 adet kaldı.",
-        "field": "items[0].productId" }
-    ]
+    "notice": {
+      "code": "STOCK_LOW", "level": "WARNING", "message": "Kablosuz mouse stokta 2 adet kaldı.",
+      "field": "items[0].productId"
+    }
   }
 }
 ```
@@ -1189,7 +1599,7 @@ Content-Type: application/problem+json
   "code": "VALIDATION_FAILED",
   "traceId": "01JD3P1C6V3H8",
   "errors": [
-    { "field": "items", "code": "MIN_ITEMS", "message": "En az bir ürün eklenmeli." },
+    { "field": "items", "code": "TOO_FEW_ITEMS", "message": "En az bir ürün eklenmeli.", "params": { "min": 1 } },
     { "field": "deliveryDate", "code": "DATE_IN_PAST", "message": "Teslim tarihi geçmişte olamaz." }
   ]
 }
@@ -1201,9 +1611,9 @@ Content-Type: application/problem+json
 /orders/{id}/cancel:
   post:
     operationId: cancelOrder
-    summary: Siparişi iptal et (confirmed → cancelled)
+    summary: Siparişi iptal et (CONFIRMED → CANCELLED)
     description: |
-      Sadece `confirmed` durumdaki siparişler iptal edilebilir.
+      Sadece `CONFIRMED` durumdaki siparişler iptal edilebilir.
       - Kargoya verilmişse: 409 ORDER_ALREADY_SHIPPED
       - Kullanıcı siparişin sahibi veya manager değilse: 403 INSUFFICIENT_ROLE
       Stok iadesi ve müşteri bildirimi outbox üzerinden yapılır.
@@ -1236,7 +1646,7 @@ Content-Type: application/problem+json
       '428': { $ref: './common.yaml#/components/responses/PreconditionRequired' }
 ```
 
-## 16. Yapılmaması gerekenler ve kontrol listesi
+## 17. Yapılmaması gerekenler ve kontrol listesi
 
 ### Yapılmaması gerekenler
 
@@ -1246,26 +1656,31 @@ Content-Type: application/problem+json
 | Uydurma status kodu (460, 499, 7xx) | Standart kod + body'de `code` |
 | Her hata için 400 | Karar ağacına göre 401, 403, 404, 409, 422 |
 | Boş liste için 404 | 200 + `"data": []` |
-| Her başarılı cevapta zorunlu `message` | UI metni istemcide; sadece gerekirse `meta.notices` |
+| Her başarılı cevapta zorunlu `message` | UI metni istemcide; sadece gerekirse `meta.notice` |
 | `GET /getOrders`, `POST /orders/42/delete` | `GET /orders`, `DELETE /orders/42` |
-| `PATCH { "status": "shipped" }` | `POST /orders/42/ship` |
+| `PATCH { "status": "SHIPPED" }` | `POST /orders/42/ship` |
 | `/companies/5/orders` (kiracı URL'de) | Kiracı token'dan okunur |
 | Para için float: `"total": 1050.5` | `{ "amount": "1050.50", "currency": "TRY" }` |
 | Yerel saat: `"2026-11-20 12:30"` | UTC ISO 8601: `"2026-11-20T09:30:00Z"` |
-| Enum için sayı: `"status": 3` | `"status": "shipped"` |
-| `?size=all` veya sınırsız liste | Sayfalama, sınırlı endpoint veya export |
+| Enum için sayı: `"status": 3` | `"status": "SHIPPED"` |
+| `?size=all`, `?paginate=false` veya sınırsız liste | Amaca özel endpoint: lookup, summary, sync veya export |
 | `size` sınırını sessizce düzeltmek | 400 dönmek |
 | `sort` değerini doğrudan SQL'e yazmak | Whitelist, bilinmeyen alana 400 |
 | Uzun işlemi HTTP isteğinin içinde yapmak | 202 + kuyruk + polling |
 | Transaction içinden doğrudan mail veya kuyruk mesajı | Transactional outbox |
 | Token'ı query parametresinde taşımak | `Authorization` header'ı |
+| Dili `?lang=tr` ile seçmek | `Accept-Language` header'ı |
+| Biçimlendirilmiş değer dönmek: `"1.250,50 ₺"`, `"20 Kasım 2026"` | Ham değer; biçimlendirme istemcide |
 | 500 cevabında stack trace | Sadece `traceId` |
 | Başka kiracının kaydı için 403 | 404 |
-| Kodda yazıp sözleşmeyi sonradan güncellemek | Önce sözleşme |
+| Sözleşmenin koddan farklı davranışı anlatması | Contract-first ya da sözleşmeyi CI'da koddan üretmek |
+| Doğrulamayı sadece istemcide yapmak | Her alan sunucuda doğrulanır |
+| Sınırı olmayan string, sayı veya dizi alanı | Her alan için iş kuralına göre min/max |
+| İlk hatada durup tek hata dönmek | Tüm alan hataları tek seferde `errors[]` içinde |
 
 ### Yeni endpoint kontrol listesi
 
-Bir endpoint sözleşmeye eklenmeden önce:
+Bir endpoint yayımlanmadan önce:
 
 **Tasarım**
 
@@ -1276,11 +1691,13 @@ Bir endpoint sözleşmeye eklenmeden önce:
 
 **İstek**
 
-- [ ] Gövde şemasında zorunlu alanlar, uzunluk ve değer sınırları tanımlı.
+- [ ] Gövde, query, path ve header'daki her alan doğrulanıyor: zorunluluk, tip, uzunluk veya değer sınırı, format ve iş kuralı (bölüm 9).
+- [ ] Bilinmeyen gövde alanları reddediliyor.
 - [ ] PATCH ise `application/merge-patch+json` ve `minProperties: 1` kullanıldı.
 - [ ] Değişen bir kayıtsa `If-Match` zorunlu.
 - [ ] Para veya stok etkisi olan bir POST ise `Idempotency-Key` zorunlu.
 - [ ] Para, tarih, ID, enum alanları bölüm 8'deki biçimlerde.
+- [ ] Dile göre değişen içerik varsa `Accept-Language` dikkate alınıyor; cevapta `Content-Language` ve `Vary: Accept-Language` dönüyor.
 
 **Cevap**
 
@@ -1300,8 +1717,9 @@ Bir endpoint sözleşmeye eklenmeden önce:
 
 - [ ] Liste boyutu, dosya boyutu ve toplu işlem kalem sayısının bir üst sınırı var.
 - [ ] Rate limit gerekip gerekmediği değerlendirildi.
-- [ ] Lint hatasız geçiyor; kırıcı değişiklik kontrolü temiz.
-- [ ] Sözleşmeye karşı çalışan testler yazıldı: başarılı durum, her hata kodu, yetkisiz erişim ve başka kiracının verisi.
+- [ ] Sözleşme varsa lint hatasız geçiyor.
+- [ ] Kırıcı değişiklik varsa bilinçli yapıldı; dış istemciler etkileniyorsa versiyonlandı (bölüm 14).
+- [ ] Testler yazıldı: başarılı durum, her hata kodu, doğrulama kurallarının sınır değerleri, yetkisiz erişim ve başka kiracının verisi.
 
 ### Kaynaklar
 
