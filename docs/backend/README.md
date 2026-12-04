@@ -22,7 +22,7 @@ Backend standards drawn from the lessons of real projects. The examples are most
 
 ## Documents
 
-Start with [Project Structure](../architecture/project-structure.md), the shape every project follows; the stack-specific layouts are in [Spring Boot](java/project-layout.md), [Go](go/project-layout.md) and [TypeScript](typescript/project-layout.md).
+Start with [Project Structure](../architecture/project-structure.md), the shape every project follows; the stack-specific layouts are in [Spring Boot](java/project-layout.md), [Go](go/project-layout.md) and [TypeScript](typescript/project-layout.md). PocketBase projects follow [PocketBase Backend Standards](pocketbase/pocketbase.md).
 
 1. [Code Structure and Layers](code-structure.md)
 2. [Persistence and Query Performance](persistence-and-queries.md)

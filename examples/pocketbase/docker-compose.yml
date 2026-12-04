@@ -1,0 +1,89 @@
+# PocketBase proje şablonu: prod ve test (Dokploy).
+#
+# İSİMLER PROJEYE ÖZGÜ: "myapp" yerine proje kısa adını yaz (ör. flowly). Tek komut:
+#   grep -rl myapp . | xargs sed -i '' 's/myapp/flowly/g'     # macOS (Linux: sed -i)
+# Aynı Docker host'unda birden çok proje/ortam ortak proxy ağına (dokploy-network) bağlanır.
+# Orada "pb", "web", "backend" gibi genel adlar başka projelerin servisleriyle çakışır ve
+# istekler yanlış konteynere/veritabanına gidebilir. Bu yüzden servis, alias ve ağ adlarının
+# hepsi proje önekli; nginx backend'e yalnızca özel ağdaki alias ile ulaşır.
+# container_name VERME: aynı projenin test ve prod'u aynı host'ta çakışır.
+#
+# Domain yalnızca myapp-web servisine verilir (port 80).
+# Test ortamı: APP_ENV=test ve COMPOSE_PROFILES=test birlikte.
+
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  myapp-pb:
+    build:
+      context: ./backend
+      args:
+        PB_VERSION: "0.43.0" # en son kararlı sürüm; yükseltme ayrı değişiklikle
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Istanbul
+      GOMEMLIMIT: ${GOMEMLIMIT:-400MiB}
+      APP_ENV: ${APP_ENV:-production}
+      APP_URL: ${APP_URL:-}
+      APP_NAME: ${APP_NAME:-}
+      PB_ADMIN_EMAIL: ${PB_ADMIN_EMAIL:-}
+      PB_ADMIN_PASSWORD: ${PB_ADMIN_PASSWORD:-}
+      PB_ENCRYPTION_KEY: ${PB_ENCRYPTION_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_TLS: ${SMTP_TLS:-false}
+      MAILPIT_HOST: myapp-mailpit
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-}
+    volumes:
+      - myapp_pb_data:/pb/pb_data # sabit "name:" verme: test/prod aynı host'ta çakışır
+    ulimits:
+      nofile: { soft: 4096, hard: 4096 }
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      myapp-net:
+        aliases: [myapp-backend] # nginx yalnızca bunu kullanır; ortak proxy ağında yok
+    logging: *default-logging
+
+  myapp-web:
+    build: ./web
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Istanbul
+    depends_on:
+      - myapp-pb # healthy beklemez; nginx backend yokken de açılır ve 503 döner
+    networks:
+      - myapp-net
+    logging: *default-logging
+    # ports: YOK. Traefik/Dokploy yönlendirir; yerelde docker-compose.local.yml
+
+  myapp-mailpit:
+    image: axllent/mailpit:v1.34.1
+    profiles: ["test"]
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Istanbul
+      MP_MAX_MESSAGES: 500
+    networks:
+      myapp-net:
+        aliases: [myapp-mailpit]
+    logging: *default-logging
+    # Gelen kutusu: Dokploy'da bu servise 8025 ile domain bağla, basic-auth ile koru.
+
+volumes:
+  myapp_pb_data:
+
+networks:
+  myapp-net: # sabit "name:" verme; Compose proje adıyla öneklenir

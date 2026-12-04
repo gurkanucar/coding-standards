@@ -22,7 +22,7 @@ Gerçek projelerden çıkarılan derslere dayanan backend standartları. Örnekl
 
 ## Dokümanlar
 
-İşe her projenin izlediği şekli anlatan [Proje Yapısı](../architecture/project-structure.tr.md) ile başlayın; stack'e özel yapılar [Spring Boot](java/project-layout.tr.md), [Go](go/project-layout.tr.md) ve [TypeScript](typescript/project-layout.tr.md) dokümanlarında.
+İşe her projenin izlediği şekli anlatan [Proje Yapısı](../architecture/project-structure.tr.md) ile başlayın; stack'e özel yapılar [Spring Boot](java/project-layout.tr.md), [Go](go/project-layout.tr.md) ve [TypeScript](typescript/project-layout.tr.md) dokümanlarında. PocketBase projeleri [PocketBase Backend Standartları](pocketbase/pocketbase.tr.md) dokümanına uyar.
 
 1. [Kod Yapısı ve Katmanlar](code-structure.tr.md)
 2. [Kalıcılık ve Sorgu Performansı](persistence-and-queries.tr.md)

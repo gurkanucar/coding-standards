@@ -1,0 +1,9 @@
+# Yerel kullanım: docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
+# Birden çok projeyi aynı anda yerelde çalıştıracaksan host portlarını projeye göre değiştir.
+services:
+  myapp-web:
+    ports: ["8080:80"]
+  myapp-pb:
+    ports: ["8090:8090"]
+  myapp-mailpit:
+    ports: ["8025:8025"]
