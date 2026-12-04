@@ -54,12 +54,10 @@ That's the whole loop: **Login once → token is captured → run anything.**
 
 Each Postman request has two script slots:
 
-```
-┌─────────────────┐   send    ┌──────────────┐  receive  ┌────────────────────┐
-│ Pre-request     │ ────────▶ │  HTTP / WS   │ ────────▶ │ Post-response      │
-│ Script          │           │  request     │           │ Script ("Tests")   │
-│ (build/sign)    │           └──────────────┘           │ (assert & extract) │
-└─────────────────┘                                       └────────────────────┘
+```mermaid
+flowchart LR
+  A["Pre-request Script<br/>(build / sign)"] -- send --> B["HTTP / WS request"]
+  B -- receive --> C["Post-response Script (Tests)<br/>(assert & extract)"]
 ```
 
 - **Pre-request Script** runs *before* sending — set headers, sign requests, compute values.
@@ -347,11 +345,12 @@ if (res.items && res.items.length > 0) {
 
 The core pattern: **one request saves a value, the next request consumes it.** This is how you build a realistic flow without hand-copying IDs.
 
-```
-Login ──saves──▶ {{authToken}} ──used by──▶ Get Users ──saves──▶ {{userId}}
-                                                                     │
-                                                            used by  ▼
-                                                Update User / Delete User
+```mermaid
+flowchart LR
+  L[Login] -- saves --> T["{{authToken}}"]
+  T -- "used by" --> G["Get Users"]
+  G -- saves --> U["{{userId}}"]
+  U -- "used by" --> X["Update User / Delete User"]
 ```
 
 In **Login → Tests**:
@@ -467,10 +466,17 @@ pm.test("No server error", () => pm.expect(pm.response.code).to.be.below(500));
 
 Execution order for one request:
 
-```
-Collection pre-request → Folder pre-request → Request pre-request
-        → SEND →
-Collection tests → Folder tests → Request tests
+```mermaid
+flowchart LR
+  subgraph PRE["Pre-request scripts"]
+    direction LR
+    A["Collection"] --> B["Folder"] --> C["Request"]
+  end
+  subgraph POST["Tests (post-response)"]
+    direction LR
+    D["Collection"] --> E["Folder"] --> F["Request"]
+  end
+  PRE --> S((SEND)) --> POST
 ```
 
 > Even cleaner: set collection-level **Authorization → Bearer Token = `{{authToken}}`** in the Authorization tab, and let child requests *inherit* it. Then you don't need the header script at all.

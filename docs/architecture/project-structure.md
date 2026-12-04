@@ -93,10 +93,14 @@ Rules for the skeleton:
 
 ## 3. Dependencies inside a feature point one way
 
-```text
-transport ─┐                ┌─▶ repository ──▶ database library
-           ├─▶ use case ────┤
-subscriber ┘                └─▶ domain ◀── repository
+```mermaid
+flowchart LR
+  T[transport] --> U["use case"]
+  S[subscriber] --> U
+  U --> R[repository]
+  U --> D[domain]
+  R --> DB["database library"]
+  R --> D
 ```
 
 - Transport and event handlers call use cases. Use cases call repositories and domain rules.

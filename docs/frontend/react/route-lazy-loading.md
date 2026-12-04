@@ -10,11 +10,14 @@ A static page import places that page and its dependencies in the initial applic
 
 The shared shell, active page, and loading state have different jobs:
 
-```text
-RouterProvider
-├── standalone route Suspense → full-page spinner → landing or auth page
-└── app layout Suspense       → full-page spinner → App + persistent shell
-    └── child route Suspense  → content spinner   → dashboard/settings/.../404
+```mermaid
+flowchart LR
+  RP[RouterProvider] --> S1["standalone route Suspense"]
+  S1 --> L1["full-page spinner"] --> P1["landing or auth page"]
+  RP --> S2["app layout Suspense"]
+  S2 --> L2["full-page spinner"] --> P2["App + persistent shell"]
+  S2 --> S3["child route Suspense"]
+  S3 --> L3["content spinner"] --> P3["dashboard / settings / ... / 404"]
 ```
 
 Keeping a second boundary around each application child route lets the sidebar, header, and footer remain mounted while a newly selected page chunk loads.

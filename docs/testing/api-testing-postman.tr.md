@@ -54,12 +54,10 @@ Bütün döngü bu kadar: **Bir kez login → token yakalanır → istediğini �
 
 Her Postman request'inin iki script yuvası vardır:
 
-```
-┌─────────────────┐   send    ┌──────────────┐  receive  ┌────────────────────┐
-│ Pre-request     │ ────────▶ │  HTTP / WS   │ ────────▶ │ Post-response      │
-│ Script          │           │  request     │           │ Script ("Tests")   │
-│ (build/sign)    │           └──────────────┘           │ (assert & extract) │
-└─────────────────┘                                       └────────────────────┘
+```mermaid
+flowchart LR
+  A["Pre-request Script<br/>(hazırla / imzala)"] -- send --> B["HTTP / WS request"]
+  B -- receive --> C["Post-response Script (Tests)<br/>(assert et ve değer çıkar)"]
 ```
 
 - **Pre-request Script** gönderimden *önce* çalışır: header ekler, request'i imzalar, değer hesaplar.
@@ -347,11 +345,12 @@ if (res.items && res.items.length > 0) {
 
 Temel kalıp: **bir request bir değeri kaydeder, sonraki request onu kullanır.** ID'leri elle kopyalamadan gerçekçi bir akış böyle kurulur.
 
-```
-Login ──saves──▶ {{authToken}} ──used by──▶ Get Users ──saves──▶ {{userId}}
-                                                                     │
-                                                            used by  ▼
-                                                Update User / Delete User
+```mermaid
+flowchart LR
+  L[Login] -- kaydeder --> T["{{authToken}}"]
+  T -- kullanır --> G["Get Users"]
+  G -- kaydeder --> U["{{userId}}"]
+  U -- kullanır --> X["Update User / Delete User"]
 ```
 
 **Login → Tests** içinde:
@@ -467,10 +466,17 @@ pm.test("No server error", () => pm.expect(pm.response.code).to.be.below(500));
 
 Tek bir request için çalışma sırası:
 
-```
-Collection pre-request → Folder pre-request → Request pre-request
-        → SEND →
-Collection tests → Folder tests → Request tests
+```mermaid
+flowchart LR
+  subgraph PRE["Pre-request script'leri"]
+    direction LR
+    A["Collection"] --> B["Folder"] --> C["Request"]
+  end
+  subgraph POST["Test'ler (post-response)"]
+    direction LR
+    D["Collection"] --> E["Folder"] --> F["Request"]
+  end
+  PRE --> S((SEND)) --> POST
 ```
 
 > Daha da temizi: Authorization sekmesinde collection seviyesinde **Authorization → Bearer Token = `{{authToken}}`** ayarlayın ve alt request'lerin bunu *miras almasına* (inherit) izin verin. O zaman header script'ine hiç gerek kalmaz.

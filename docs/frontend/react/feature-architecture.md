@@ -248,14 +248,14 @@ Environment validation is covered in [Environment Configuration](environment-con
 
 Keep dependencies moving inward toward stable logic:
 
-```text
-router
-  └── feature page
-      ├── feature component
-      └── feature hooks
-          ├── feature service (only when needed)
-          └── feature API
-              └── shared API client
+```mermaid
+flowchart TD
+  R[router] --> P["feature page"]
+  P --> C["feature component"]
+  P --> H["feature hooks"]
+  H --> S["feature service<br/>(only when needed)"]
+  H --> A["feature API"]
+  A --> X["shared API client"]
 ```
 
 - `lib` must not import a feature.

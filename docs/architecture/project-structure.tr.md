@@ -93,10 +93,14 @@ Bir feature'ın içinde her dosyanın tek bir rolü vardır. İsimler stack'e g�
 
 ## 3. Feature içindeki bağımlılıklar tek yöne bakar
 
-```text
-transport ─┐                ┌─▶ repository ──▶ database library
-           ├─▶ use case ────┤
-subscriber ┘                └─▶ domain ◀── repository
+```mermaid
+flowchart LR
+  T[transport] --> U["use case"]
+  S[subscriber] --> U
+  U --> R[repository]
+  U --> D[domain]
+  R --> DB["veritabanı kütüphanesi"]
+  R --> D
 ```
 
 - Transport ve event handler'lar use case'leri çağırır. Use case'ler repository'leri ve domain kurallarını çağırır.

@@ -6,15 +6,13 @@ Projeler bir kök React Error Boundary'si, odaklı bir fallback ekranı ve tek b
 
 ## Hata yönetimi katmanları
 
-```text
-Unknown thrown value
-        │
-        ▼
-normalizeError()
-        │
-        ├── reportError() ──► console fallback / configured monitoring adapter
-        │
-        └── ErrorBoundary ──► accessible ErrorFallback UI
+```mermaid
+flowchart TD
+  A["Bilinmeyen fırlatılmış değer"] --> B["normalizeError()"]
+  B --> C["reportError()"]
+  C --> D["console fallback / konfigüre edilmiş monitoring adapter'ı"]
+  B --> E[ErrorBoundary]
+  E --> F["erişilebilir ErrorFallback UI"]
 ```
 
 ## Kök elementin doğrulanması

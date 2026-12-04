@@ -168,12 +168,16 @@ These endpoints are **internal and admin-only**: never on the public API, never 
 
 **Problem:** when a lesson is closed (by the teacher or by a scheduler), a report must be produced reliably and sent to an external service. The database write and the event publish must be atomic.
 
-```text
-[Teacher / Scheduler] → closeLesson() @Transactional
-        → DB: lesson + outbox (ONE transaction)
-        → Relay (poll) → RabbitMQ (+DLQ)
-        → Consumer → ReportService (enrolled − present = absent) → report
-        → external service call (idempotency key + retry)
+```mermaid
+flowchart TD
+  A["Teacher / Scheduler"] --> B["closeLesson() @Transactional"]
+  B --> C["DB: lesson + outbox<br/>(ONE transaction)"]
+  C --> D["Relay (poll)"]
+  D --> E["RabbitMQ (+DLQ)"]
+  E --> F[Consumer]
+  F --> G["ReportService<br/>(enrolled − present = absent)"]
+  G --> H[report]
+  H --> I["external service call<br/>(idempotency key + retry)"]
 ```
 
 **Key decisions:**
@@ -200,11 +204,19 @@ public void closeLesson(UUID lessonId) {
 
 **Problem:** report generation is heavy, so the HTTP request must not wait. Business rule: a user may request at most 3 reports in 5 minutes. There is no broker (the consumer is in the same application), so JobRunr's database queue is enough.
 
-```text
-POST /reports → rate limit (sliding window) → Report(PENDING) → generate() ENQUEUE → 202
-generate() [bg] → claim PENDING→PROCESSING → heavy computation (outside tx) → READY → sendEmail() ENQUEUE
-sendEmail() [bg] → SMTP (retry) → emailedAt
-GET /reports/{id} → status polling
+```mermaid
+flowchart TD
+  A["POST /reports"] --> B["rate limit (sliding window)"]
+  B --> C["Report(PENDING)"]
+  C --> D["generate() ENQUEUE"]
+  D --> E["202 Accepted"]
+  D -. "background" .-> F["generate(): claim PENDING → PROCESSING"]
+  F --> G["heavy computation (outside tx)"]
+  G --> H[READY]
+  H --> I["sendEmail() ENQUEUE"]
+  I -. "background" .-> J["SMTP (retry)"]
+  J --> K[emailedAt]
+  P["GET /reports/{id}"] -. "status polling" .-> C
 ```
 
 **Key decisions:**

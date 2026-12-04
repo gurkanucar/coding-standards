@@ -123,10 +123,14 @@ Kullanacağınız yerleşik fixture'lar:
 
 Bu mock, **Bearer token** ile authentication yapar: `POST /auth/login` → `{ token }` → korumalı her çağrıda `Authorization: Bearer <token>` gönderilir. Endpoint'ler [../api/rest/rest-api-design.tr.md](../api/rest/rest-api-design.tr.md) dokümanındaki kurallara uyar. Akışın tamamı:
 
-```
-login ──▶ token ──▶ POST /users (create) ──▶ GET /users/:id (read)
-                          │                        │
-                          └──▶ PUT /users/:id (update) ──▶ DELETE /users/:id
+```mermaid
+flowchart LR
+  L[login] --> T[token]
+  T --> C["POST /users (oluştur)"]
+  C --> R["GET /users/:id (oku)"]
+  C --> U["PUT /users/:id (güncelle)"]
+  R --> U
+  U --> D["DELETE /users/:id"]
 ```
 
 ### Fixture'lar: bir kez login ol, her yerde kullan

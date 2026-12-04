@@ -6,15 +6,13 @@ Projects use a root React Error Boundary, a focused fallback screen, and one nor
 
 ## Error-handling layers
 
-```text
-Unknown thrown value
-        │
-        ▼
-normalizeError()
-        │
-        ├── reportError() ──► console fallback / configured monitoring adapter
-        │
-        └── ErrorBoundary ──► accessible ErrorFallback UI
+```mermaid
+flowchart TD
+  A["Unknown thrown value"] --> B["normalizeError()"]
+  B --> C["reportError()"]
+  C --> D["console fallback / configured monitoring adapter"]
+  B --> E[ErrorBoundary]
+  E --> F["accessible ErrorFallback UI"]
 ```
 
 ## Root element validation

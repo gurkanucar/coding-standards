@@ -10,11 +10,14 @@ Statik bir sayfa import'u, o sayfayı ve dependency'lerini uygulamanın ilk yük
 
 Ortak kabuğun, aktif sayfanın ve loading state'inin görevleri farklıdır:
 
-```text
-RouterProvider
-├── standalone route Suspense → full-page spinner → landing or auth page
-└── app layout Suspense       → full-page spinner → App + persistent shell
-    └── child route Suspense  → content spinner   → dashboard/settings/.../404
+```mermaid
+flowchart LR
+  RP[RouterProvider] --> S1["bağımsız route Suspense"]
+  S1 --> L1["tam sayfa spinner"] --> P1["landing veya auth sayfası"]
+  RP --> S2["app layout Suspense"]
+  S2 --> L2["tam sayfa spinner"] --> P2["App + kalıcı shell"]
+  S2 --> S3["child route Suspense"]
+  S3 --> L3["içerik spinner'ı"] --> P3["dashboard / settings / ... / 404"]
 ```
 
 Her uygulama alt route'u etrafında ikinci bir sınır tutulması, yeni seçilen sayfanın chunk'ı yüklenirken sidebar'ın, header'ın ve footer'ın mount edilmiş olarak kalmasını sağlar.

@@ -123,10 +123,14 @@ We add three of our own in `fixtures.js`: **`api`** (authed HTTP), **`anon`** (n
 
 This mock authenticates with a **Bearer token**: `POST /auth/login` → `{ token }` → send `Authorization: Bearer <token>` on every protected call. The endpoints follow the conventions in [../api/rest/rest-api-design.md](../api/rest/rest-api-design.md). The whole flow is:
 
-```
-login ──▶ token ──▶ POST /users (create) ──▶ GET /users/:id (read)
-                          │                        │
-                          └──▶ PUT /users/:id (update) ──▶ DELETE /users/:id
+```mermaid
+flowchart LR
+  L[login] --> T[token]
+  T --> C["POST /users (create)"]
+  C --> R["GET /users/:id (read)"]
+  C --> U["PUT /users/:id (update)"]
+  R --> U
+  U --> D["DELETE /users/:id"]
 ```
 
 ### Fixtures: log in once, reuse everywhere

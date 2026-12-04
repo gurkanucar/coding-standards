@@ -168,12 +168,16 @@ Bu endpoint'ler **internal ve sadece admin'e açıktır**: asla public API'de ol
 
 **Problem:** Bir ders kapandığında (hoca tarafından veya scheduler ile) güvenilir biçimde rapor üretilmeli ve dış servise gönderilmelidir. DB yazma ile event yayını atomik olmalıdır.
 
-```text
-[Teacher / Scheduler] → closeLesson() @Transactional
-        → DB: lesson + outbox (ONE transaction)
-        → Relay (poll) → RabbitMQ (+DLQ)
-        → Consumer → ReportService (enrolled − present = absent) → report
-        → external service call (idempotency key + retry)
+```mermaid
+flowchart TD
+  A["Öğretmen / Scheduler"] --> B["closeLesson() @Transactional"]
+  B --> C["DB: lesson + outbox<br/>(TEK transaction)"]
+  C --> D["Relay (poll)"]
+  D --> E["RabbitMQ (+DLQ)"]
+  E --> F[Consumer]
+  F --> G["ReportService<br/>(kayıtlı − gelen = devamsız)"]
+  G --> H[rapor]
+  H --> I["dış servis çağrısı<br/>(idempotency key + retry)"]
 ```
 
 **Kilit kararlar:**
@@ -200,11 +204,19 @@ public void closeLesson(UUID lessonId) {
 
 **Problem:** Rapor üretimi ağırdır, HTTP isteği beklememelidir. İş kuralı: kullanıcı 5 dakikada en fazla 3 rapor isteyebilir. Broker yoktur (consumer aynı uygulamadadır), JobRunr'ın DB queue'su yeter.
 
-```text
-POST /reports → rate limit (sliding window) → Report(PENDING) → generate() ENQUEUE → 202
-generate() [bg] → claim PENDING→PROCESSING → heavy computation (outside tx) → READY → sendEmail() ENQUEUE
-sendEmail() [bg] → SMTP (retry) → emailedAt
-GET /reports/{id} → status polling
+```mermaid
+flowchart TD
+  A["POST /reports"] --> B["rate limit (sliding window)"]
+  B --> C["Report(PENDING)"]
+  C --> D["generate() ENQUEUE"]
+  D --> E["202 Accepted"]
+  D -. "arka planda" .-> F["generate(): PENDING → PROCESSING olarak claim et"]
+  F --> G["ağır hesaplama (tx dışında)"]
+  G --> H[READY]
+  H --> I["sendEmail() ENQUEUE"]
+  I -. "arka planda" .-> J["SMTP (retry)"]
+  J --> K[emailedAt]
+  P["GET /reports/{id}"] -. "status polling" .-> C
 ```
 
 **Kilit kararlar:**
