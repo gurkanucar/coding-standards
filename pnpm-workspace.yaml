@@ -1,2 +1,6 @@
+packages:
+  - examples/testing/postman/examples
+  - examples/testing/playwright
+
 allowBuilds:
   esbuild: true

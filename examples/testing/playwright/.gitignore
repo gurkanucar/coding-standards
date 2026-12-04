@@ -1,0 +1,7 @@
+node_modules/
+pnpm-lock.yaml
+test-results/
+playwright-report/
+blob-report/
+.auth/
+.DS_Store

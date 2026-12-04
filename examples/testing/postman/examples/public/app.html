@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mock Admin</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; background: #0f172a; color: #e2e8f0; }
+    .wrap { max-width: 760px; margin: 40px auto; padding: 0 20px; }
+    h1 { font-size: 28px; margin: 0 0 20px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 24px; margin-bottom: 20px; }
+    label { display: block; font-size: 13px; color: #94a3b8; margin: 12px 0 4px; }
+    input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; font-size: 14px; }
+    button { cursor: pointer; border: none; border-radius: 8px; padding: 10px 16px; font-size: 14px; font-weight: 600; }
+    .primary { background: #6366f1; color: white; margin-top: 16px; }
+    .danger { background: #ef4444; color: white; padding: 6px 12px; }
+    .row-actions { display: flex; gap: 8px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #334155; font-size: 14px; }
+    th { color: #94a3b8; font-weight: 600; }
+    .err { color: #fca5a5; font-size: 13px; margin-top: 8px; min-height: 16px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; }
+    .ghost { background: transparent; color: #94a3b8; border: 1px solid #475569; }
+    .inline-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
+    .inline-form button { margin-top: 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap"><div id="root"></div></div>
+
+  <script>
+    const API = ""; // same origin
+    const root = document.getElementById("root");
+    const token = () => localStorage.getItem("authToken");
+
+    async function api(path, opts = {}) {
+      const res = await fetch(API + path, {
+        ...opts,
+        headers: {
+          "Content-Type": "application/json",
+          ...(token() ? { Authorization: "Bearer " + token() } : {}),
+          ...(opts.headers || {}),
+        },
+      });
+      return res;
+    }
+
+    // ── Login view ──────────────────────────────────────────────────
+    function renderLogin(error = "") {
+      root.innerHTML = `
+        <h1>Sign in</h1>
+        <div class="card">
+          <label for="email">Email</label>
+          <input id="email" type="email" value="alice@example.com" />
+          <label for="password">Password</label>
+          <input id="password" type="password" value="any-password-works" />
+          <button id="signin" class="primary">Sign in</button>
+          <div class="err">${error}</div>
+        </div>`;
+      document.getElementById("signin").addEventListener("click", doLogin);
+    }
+
+    async function doLogin() {
+      const email = document.getElementById("email").value;
+      const password = document.getElementById("password").value;
+      const res = await api("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+      if (!res.ok) { renderLogin("Invalid email or password"); return; }
+      const data = await res.json();
+      localStorage.setItem("authToken", data.token);
+      localStorage.setItem("userName", data.user.name);
+      renderApp();
+    }
+
+    // ── App view (Dashboard) ────────────────────────────────────────
+    async function renderApp() {
+      root.innerHTML = `
+        <div class="topbar">
+          <h1>Dashboard</h1>
+          <button id="logout" class="ghost">Log out</button>
+        </div>
+        <div class="card">
+          <strong>Create user</strong>
+          <div class="inline-form">
+            <div>
+              <label for="name">Name</label>
+              <input id="name" />
+            </div>
+            <div>
+              <label for="new-email">Email</label>
+              <input id="new-email" type="email" />
+            </div>
+            <button id="save" class="primary">Save</button>
+          </div>
+          <div class="err" id="create-err"></div>
+        </div>
+        <div class="card">
+          <table>
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>`;
+      document.getElementById("logout").addEventListener("click", () => {
+        localStorage.removeItem("authToken");
+        renderLogin();
+      });
+      document.getElementById("save").addEventListener("click", createUser);
+      await loadUsers();
+    }
+
+    async function loadUsers() {
+      const res = await api("/users?limit=50");
+      if (res.status === 401) { localStorage.removeItem("authToken"); renderLogin(); return; }
+      const { users } = await res.json();
+      document.getElementById("rows").innerHTML = users.map(u => `
+        <tr>
+          <td>${u.name}</td>
+          <td>${u.email}</td>
+          <td>${u.role}</td>
+          <td><div class="row-actions"><button class="danger" data-id="${u.id}">Delete</button></div></td>
+        </tr>`).join("");
+      document.querySelectorAll(".danger[data-id]").forEach(btn =>
+        btn.addEventListener("click", () => deleteUser(btn.dataset.id)));
+    }
+
+    async function createUser() {
+      const name = document.getElementById("name").value.trim();
+      const email = document.getElementById("new-email").value.trim();
+      const errEl = document.getElementById("create-err");
+      errEl.textContent = "";
+      if (!name || !email) { errEl.textContent = "Name and email are required"; return; }
+      const res = await api("/users", { method: "POST", body: JSON.stringify({ name, email, role: "viewer" }) });
+      if (!res.ok) { errEl.textContent = res.status === 409 ? "Email already exists" : "Could not create user"; return; }
+      document.getElementById("name").value = "";
+      document.getElementById("new-email").value = "";
+      await loadUsers();
+    }
+
+    async function deleteUser(id) {
+      await api("/users/" + id, { method: "DELETE" });
+      await loadUsers();
+    }
+
+    // Boot: show app if we already have a token, else the login screen.
+    token() ? renderApp() : renderLogin();
+  </script>
+</body>
+</html>

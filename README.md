@@ -19,6 +19,7 @@ docs/
 ├── security/          # Security guidelines
 ├── architecture/      # Architecture, ADRs and technology selection
 └── devops/            # CI/CD, Docker, deployment
+examples/              # Runnable examples used by the documents (e.g. testing/)
 ```
 
 ## Languages

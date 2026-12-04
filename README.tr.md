@@ -19,6 +19,7 @@ docs/
 ├── security/          # Güvenlik kuralları
 ├── architecture/      # Mimari, ADR'ler ve teknoloji seçimi
 └── devops/            # CI/CD, Docker, deployment
+examples/              # Dokümanlarda kullanılan çalıştırılabilir örnekler (örn. testing/)
 ```
 
 ## Diller

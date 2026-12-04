@@ -1,0 +1,18 @@
+{
+  "name": "playwright-api-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright API + E2E tests against the mock server in ../postman/examples",
+  "scripts": {
+    "test": "playwright test",
+    "test:api": "playwright test tests/api",
+    "test:ui": "playwright test --ui",
+    "test:headed": "playwright test --headed",
+    "test:watch": "playwright test --project=setup --project=chromium --headed --workers=1",
+    "report": "playwright show-report",
+    "codegen": "playwright codegen http://localhost:3000/app"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0"
+  }
+}
