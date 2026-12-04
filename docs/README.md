@@ -18,6 +18,9 @@ hero:
       text: GitHub
       link: https://github.com/gurkanucar/coding-standards
 features:
+  - title: Technology Selection
+    details: Which backend, database, broker, frontend, mobile, auth and deployment stack to pick, by project scale.
+    link: /architecture/technology-selection/
   - title: REST API Design
     details: URLs, methods, status codes, error format, pagination, validation, i18n, versioning.
     link: /api/rest/rest-api-design

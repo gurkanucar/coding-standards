@@ -17,7 +17,7 @@ docs/
 ├── database/design/   # Veritabanı tasarımı ve isimlendirme
 ├── testing/           # Test stratejisi
 ├── security/          # Güvenlik kuralları
-├── architecture/      # Mimari ve ADR'ler
+├── architecture/      # Mimari, ADR'ler ve teknoloji seçimi
 └── devops/            # CI/CD, Docker, deployment
 ```
 

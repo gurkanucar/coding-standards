@@ -17,7 +17,7 @@ docs/
 ├── database/design/   # Database design and naming
 ├── testing/           # Testing strategy
 ├── security/          # Security guidelines
-├── architecture/      # Architecture and ADRs
+├── architecture/      # Architecture, ADRs and technology selection
 └── devops/            # CI/CD, Docker, deployment
 ```
 

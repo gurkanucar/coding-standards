@@ -18,6 +18,9 @@ hero:
       text: GitHub
       link: https://github.com/gurkanucar/coding-standards
 features:
+  - title: Teknoloji Seçimi
+    details: Proje ölçeğine göre hangi backend, veritabanı, broker, frontend, mobil, auth ve deployment stack'i seçilir.
+    link: /tr/architecture/technology-selection/
   - title: REST API Tasarımı
     details: URL'ler, metotlar, status kodları, hata formatı, sayfalama, doğrulama, i18n, versiyonlama.
     link: /tr/api/rest/rest-api-design
