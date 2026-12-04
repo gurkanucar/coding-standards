@@ -21,6 +21,9 @@ features:
   - title: Technology Selection
     details: Which backend, database, broker, frontend, mobile, auth and deployment stack to pick, by project scale.
     link: /architecture/technology-selection/
+  - title: Security
+    details: The vulnerabilities projects most often ship with, from BOLA and JWT mistakes to open database ports, with vulnerable and fixed examples.
+    link: /security/
   - title: REST API Design
     details: URLs, methods, status codes, error format, pagination, validation, i18n, versioning.
     link: /api/rest/rest-api-design

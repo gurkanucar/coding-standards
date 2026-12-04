@@ -21,6 +21,9 @@ features:
   - title: Teknoloji Seçimi
     details: Proje ölçeğine göre hangi backend, veritabanı, broker, frontend, mobil, auth ve deployment stack'i seçilir.
     link: /tr/architecture/technology-selection/
+  - title: Güvenlik
+    details: BOLA ve JWT hatalarından internete açık veritabanı portlarına kadar projelerin en sık taşıdığı açıklar; açık ve düzeltilmiş örneklerle.
+    link: /tr/security/
   - title: REST API Tasarımı
     details: URL'ler, metotlar, status kodları, hata formatı, sayfalama, doğrulama, i18n, versiyonlama.
     link: /tr/api/rest/rest-api-design
