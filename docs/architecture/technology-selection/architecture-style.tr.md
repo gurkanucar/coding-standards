@@ -29,6 +29,7 @@ Bkz. [REST API tasarımı](../../api/rest/rest-api-design.tr.md): bölüm 14 ver
 - **Nasıl:** her iş yeteneği için bir modül (orders, billing, catalog, identity); her biri kendi şemasının veya tablo önekinin sahibidir; modüller public arayüzler veya süreç içi event'lerle konuşur; modüller arası yan etkiler transactional outbox üzerinden gider, böylece ileride yapılacak bir ayrım davranışı değiştirmez.
 - **Ödünleşimler:** bütün uygulama birlikte deploy edilir; ağır bir modül diğerlerinin kaynağını tüketir; sınırlar disiplin ister (review kuralları veya mimari testler), yoksa aşınır.
 - **İşletme maliyeti:** bir uygulama container'ı ve veritabanı. En düşük operasyon maliyeti.
+- **Klasör yapısı:** bkz. [Proje Yapısı](../project-structure.tr.md).
 
 ### Monolith ve ayrılmış servisler
 

@@ -2,7 +2,7 @@
 
 🇬🇧 English | [🇹🇷 Türkçe](feature-architecture.tr.md)
 
-Feature packages should make ownership obvious without splitting every concept into its own file. Use a compact structure that can grow from one list page to multiple pages and modal workflows. How the packages use TanStack Query is described in [TanStack Query, API Access, and Cache Keys](server-state-tanstack-query.md).
+Feature packages should make ownership obvious without splitting every concept into its own file. Use a compact structure that can grow from one list page to multiple pages and modal workflows. How the packages use TanStack Query is described in [TanStack Query, API Access, and Cache Keys](server-state-tanstack-query.md). Frontend features carry the same names as the backend features they talk to; see [Project Structure](../../architecture/project-structure.md).
 
 ## Recommended shape
 

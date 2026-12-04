@@ -2,7 +2,7 @@
 
 [🇬🇧 English](feature-architecture.md) | 🇹🇷 Türkçe
 
-Feature paketleri, her kavramı ayrı bir dosyaya bölmeden sahipliği açıkça göstermelidir. Tek bir liste sayfasından birden çok sayfaya ve modal akışına kadar büyüyebilen kompakt bir yapı kullanılır. Paketlerin TanStack Query'yi nasıl kullandığı [TanStack Query, API Erişimi ve Cache Key'leri](server-state-tanstack-query.tr.md) dokümanında anlatılır.
+Feature paketleri, her kavramı ayrı bir dosyaya bölmeden sahipliği açıkça göstermelidir. Tek bir liste sayfasından birden çok sayfaya ve modal akışına kadar büyüyebilen kompakt bir yapı kullanılır. Paketlerin TanStack Query'yi nasıl kullandığı [TanStack Query, API Erişimi ve Cache Key'leri](server-state-tanstack-query.tr.md) dokümanında anlatılır. Frontend feature'ları, konuştukları backend feature'larıyla aynı ismi taşır; bkz. [Proje Yapısı](../../architecture/project-structure.tr.md).
 
 ## Önerilen yapı
 

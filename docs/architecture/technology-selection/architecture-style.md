@@ -29,6 +29,7 @@ See [REST API design](../../api/rest/rest-api-design.md): section 14 covers vers
 - **How:** one module per business capability (orders, billing, catalog, identity); each owns its schema or table prefix; modules talk through public interfaces or in-process events; cross-module side effects go through the transactional outbox, so a later split does not change semantics.
 - **Trade-offs:** the whole application deploys together; one heavy module consumes resources from the others; boundaries need discipline (review rules or architecture tests) or they erode.
 - **Cost to run:** one application container plus its database. Lowest operational cost.
+- **Folder layout:** see [Project Structure](../project-structure.md).
 
 ### Monolith plus extracted services
 
