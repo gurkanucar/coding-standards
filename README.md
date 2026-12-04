@@ -45,6 +45,13 @@ pnpm docs:dev      # http://localhost:5173/coding-standards/
 pnpm docs:build    # production build into docs/.vitepress/dist
 ```
 
+### Using the documents with an LLM
+
+- Every page has a **Copy page** button (copy as Markdown, view as Markdown, open in ChatGPT/Claude) and a **Download as Markdown** button.
+- Every page is also served as plain Markdown: add `.md` to its URL, e.g. `/coding-standards/backend/code-structure.md`.
+- [`llms.txt`](https://gurkanucar.github.io/coding-standards/llms.txt) lists every English document with its link ([llmstxt.org](https://llmstxt.org/) format).
+- [`llms-full.txt`](https://gurkanucar.github.io/coding-standards/llms-full.txt) holds every English document in one file, ready to attach to a chat or a project.
+
 New documents appear in the sidebar automatically. A folder's `README.md` is its index page; the sidebar follows the order of the links in that README.
 
 ## Contributing

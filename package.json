@@ -11,6 +11,7 @@
   "devDependencies": {
     "mermaid": "^12.4.1",
     "vitepress": "^1.6.4",
+    "vitepress-plugin-llms": "^1.15.0",
     "vitepress-plugin-mermaid": "^2.0.17"
   }
 }

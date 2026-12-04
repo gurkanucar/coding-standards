@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig, type DefaultTheme } from 'vitepress'
 import { withMermaid } from 'vitepress-plugin-mermaid'
+import llmstxt, { copyOrDownloadAsMarkdownButtons } from 'vitepress-plugin-llms'
 
 // Repo layout: every document is `name.md` (English) next to `name.tr.md` (Turkish),
 // and every folder's README is its index page. The site maps them to:
@@ -113,9 +114,23 @@ export default withMermaid(defineConfig({
   lastUpdated: true,
   rewrites,
   srcExclude: ['**/.gitkeep'],
+  vite: {
+    // Generates /llms.txt (index), /llms-full.txt (every English document in one file) and a .md
+    // copy of each page. Turkish pages keep their own .md copy but are left out of the two
+    // combined files, so an LLM does not get every document twice.
+    plugins: [
+      llmstxt({
+        domain: 'https://gurkanucar.github.io',
+        sidebar: sidebar('en'),
+        ignoreFilesPerOutput: { llmsTxt: ['tr/**', '**/*.tr.md'], llmsFullTxt: ['tr/**', '**/*.tr.md'] },
+      }),
+    ],
+  },
   markdown: {
     config: (md) => {
       md.use(resolveSourceLinks)
+      // "Copy page" / "Download as Markdown" buttons at the top of every page, for pasting into an LLM.
+      md.use(copyOrDownloadAsMarkdownButtons)
       // Inline code is not compiled as a Vue template, so examples such as the
       // ICU plural `{count, plural, other{{count} items}}` render as written.
       const renderInlineCode = md.renderer.rules.code_inline!
@@ -155,6 +170,12 @@ export default withMermaid(defineConfig({
           text: "Bu sayfayı GitHub'da düzenle",
         },
         outline: { label: 'Bu sayfada', level: [2, 3] },
+        llms: {
+          copyText: 'Sayfayı kopyala',
+          copiedText: 'Kopyalandı',
+          viewMarkdownText: 'Markdown olarak görüntüle',
+          openInAIText: '{provider} ile aç',
+        },
         docFooter: { prev: 'Önceki', next: 'Sonraki' },
         lastUpdated: { text: 'Son güncelleme' },
         returnToTopLabel: 'Başa dön',

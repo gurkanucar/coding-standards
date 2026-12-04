@@ -45,6 +45,13 @@ pnpm docs:dev      # http://localhost:5173/coding-standards/
 pnpm docs:build    # production build, çıktı docs/.vitepress/dist altında
 ```
 
+### Dokümanları bir LLM ile kullanmak
+
+- Her sayfada bir **Sayfayı kopyala** butonu (Markdown olarak kopyala, Markdown olarak görüntüle, ChatGPT/Claude ile aç) ve bir **Markdown olarak indir** butonu var.
+- Her sayfa düz Markdown olarak da sunulur: adresinin sonuna `.md` ekleyin, örn. `/coding-standards/tr/backend/code-structure.md`.
+- [`llms.txt`](https://gurkanucar.github.io/coding-standards/llms.txt) bütün İngilizce dokümanları linkleriyle listeler ([llmstxt.org](https://llmstxt.org/) formatı).
+- [`llms-full.txt`](https://gurkanucar.github.io/coding-standards/llms-full.txt) bütün İngilizce dokümanları tek bir dosyada tutar; bir sohbete veya projeye eklemeye hazırdır.
+
 Yeni dokümanlar yan menüye otomatik eklenir. Bir klasörün `README.md` dosyası o klasörün giriş sayfasıdır; yan menü bu README'deki linklerin sırasını izler.
 
 ## Katkı
