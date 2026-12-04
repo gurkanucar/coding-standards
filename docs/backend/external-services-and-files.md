@@ -63,6 +63,8 @@ interface SmsGatewayClient {
 
 The adapter also maps the provider's errors to our own exceptions, so a provider's error format never leaks into our API responses (our error format is in the [REST API design guide](../api/rest/rest-api-design.md)).
 
+When several providers do the same job (two menu, payment or SMS providers), they share one port and the right adapter is chosen at startup or per request; see [Adapter and Strategy](adapter-and-strategy.md).
+
 ## 3. Retry, circuit breaker and fallback
 
 **Rule:** Wrap external calls with Resilience4j: retry with back-off for transient failures, a circuit breaker for dependencies that can go down, and a fallback that says what happens when the call cannot succeed.

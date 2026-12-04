@@ -7,3 +7,4 @@ Principles that apply to every project and every team, beyond any single technol
 ## Documents
 
 1. [Engineering Principles](engineering-principles.md)
+2. [Guard Clauses and Early Return](guard-clauses-and-early-return.md)

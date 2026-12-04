@@ -30,6 +30,7 @@ Gerçek projelerden çıkarılan derslere dayanan backend standartları. Örnekl
 6. [Gözlemlenebilirlik](observability.tr.md)
 7. [Yapılandırma ve Deployment](configuration-and-deployment.tr.md)
 8. [Pattern Sözlüğü](patterns.tr.md)
+9. [Adapter ve Strategy: Dış Servisleri Domain'in Dışında Tutmak](adapter-and-strategy.tr.md)
 
 ## En sık unutulanlar
 

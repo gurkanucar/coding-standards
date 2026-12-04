@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig, type DefaultTheme } from 'vitepress'
+import { withMermaid } from 'vitepress-plugin-mermaid'
 
 // Repo layout: every document is `name.md` (English) next to `name.tr.md` (Turkish),
 // and every folder's README is its index page. The site maps them to:
@@ -104,7 +105,8 @@ function resolveSourceLinks(md: any) {
   })
 }
 
-export default defineConfig({
+// Mermaid diagrams render on the site the same way GitHub renders them.
+export default withMermaid(defineConfig({
   title: 'Coding Standards',
   base: '/coding-standards/',
   cleanUrls: true,
@@ -161,4 +163,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

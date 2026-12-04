@@ -63,6 +63,8 @@ interface SmsGatewayClient {
 
 Adapter, sağlayıcının hatalarını da bizim exception'larımıza çevirir; böylece sağlayıcının hata formatı asla bizim API cevaplarımıza sızmaz (bizim hata formatımız [REST API tasarım rehberinde](../api/rest/rest-api-design.tr.md)).
 
+Aynı işi yapan birden fazla sağlayıcı varsa (iki menü, ödeme veya SMS sağlayıcısı), tek bir port'u paylaşırlar ve doğru adapter açılışta ya da istek bazında seçilir; bkz. [Adapter ve Strategy](adapter-and-strategy.tr.md).
+
 ## 3. Retry, circuit breaker ve fallback
 
 **Kural:** Dış çağrılar Resilience4j ile sarılır: geçici hatalar için back-off'lu retry, çökebilecek bağımlılıklar için circuit breaker ve çağrı başarılı olamadığında ne olacağını söyleyen bir fallback.

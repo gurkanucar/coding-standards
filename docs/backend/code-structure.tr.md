@@ -209,6 +209,8 @@ private boolean hasStockForAllItems(Order order) {
 
 **Neden:** Her iç içe seviye, okuyanın aklında tutması gereken bir koşul daha demektir. Guard clause'lar her hata durumunu da açık hale getirir; iç içe versiyonda onaylanmamış bir sipariş sessizce hiçbir şey yapmaz.
 
+Testleriyle birlikte ayrıntılı anlatım ve ne zaman Chain of Responsibility'ye geçileceği [Guard Clause ve Early Return](../general/guard-clauses-and-early-return.tr.md) dokümanında.
+
 ## 8. Sadelik: eklemeden önce çıkar
 
 Güzellik sadeliktedir ve sadelik katman eklemekle değil, azaltmakla gelir. Gerçek bir ikinci kullanımı olmadıkça soyutlama eklemeyin.

@@ -209,6 +209,8 @@ private boolean hasStockForAllItems(Order order) {
 
 **Why:** Each level of nesting is one more condition the reader has to keep in mind. Guard clauses also make every failure explicit; in the nested version, a non-confirmed order silently does nothing.
 
+The full walkthrough, with tests and when to move on to Chain of Responsibility, is in [Guard Clauses and Early Return](../general/guard-clauses-and-early-return.md).
+
 ## 8. Simplicity: remove before you add
 
 Beauty is in simplicity, and simplicity comes from removing things, not from adding layers. Do not add an abstraction until there is a real second use for it.

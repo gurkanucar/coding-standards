@@ -30,6 +30,7 @@ Backend standards drawn from the lessons of real projects. The examples are most
 6. [Observability](observability.md)
 7. [Configuration and Deployment](configuration-and-deployment.md)
 8. [Pattern Glossary](patterns.md)
+9. [Adapter and Strategy: Keeping External Services Outside the Domain](adapter-and-strategy.md)
 
 ## What is most often forgotten
 
