@@ -12,6 +12,7 @@ docs/
 ├── git/               # Branching, commit messages, PR rules
 ├── frontend/react/    # React standards
 ├── backend/java/      # Java / Spring standards
+├── mobile/flutter/    # Flutter standards and package recipes
 ├── api/rest/          # REST API design
 ├── database/design/   # Database design and naming
 ├── testing/           # Testing strategy

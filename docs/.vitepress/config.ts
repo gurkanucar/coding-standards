@@ -71,6 +71,14 @@ function sidebar(lang: Lang): DefaultTheme.SidebarItem[] {
     })
 }
 
+function githubSlug(heading: string): string {
+  return heading
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .replace(/\s/g, '-')
+}
+
 const rewrites = Object.fromEntries(markdownFiles('').map((f) => [f, rewrite(f)]))
 
 // Documents link to each other by source file name (`x.md`, `x.tr.md`, `README.md`) so
@@ -103,7 +111,18 @@ export default defineConfig({
   lastUpdated: true,
   rewrites,
   srcExclude: ['**/.gitkeep'],
-  markdown: { config: (md) => md.use(resolveSourceLinks) },
+  markdown: {
+    config: (md) => {
+      md.use(resolveSourceLinks)
+      // Inline code is not compiled as a Vue template, so examples such as the
+      // ICU plural `{count, plural, other{{count} items}}` render as written.
+      const renderInlineCode = md.renderer.rules.code_inline!
+      md.renderer.rules.code_inline = (...args) => renderInlineCode(...args).replace(/^<code/, '<code v-pre')
+    },
+    // Same heading ids as GitHub, so `#anchor` links work in both places
+    // (keeps Turkish letters: `#material_ui-geçişi`, not `#material_ui-gecisi`).
+    anchor: { slugify: githubSlug },
+  },
   themeConfig: {
     search: { provider: 'local' },
     socialLinks: [{ icon: 'github', link: `https://github.com/${REPO}` }],

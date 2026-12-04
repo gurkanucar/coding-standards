@@ -12,6 +12,7 @@ docs/
 ├── git/               # Branch stratejisi, commit mesajları, PR kuralları
 ├── frontend/react/    # React standartları
 ├── backend/java/      # Java / Spring standartları
+├── mobile/flutter/    # Flutter standartları ve paket tarifleri
 ├── api/rest/          # REST API tasarımı
 ├── database/design/   # Veritabanı tasarımı ve isimlendirme
 ├── testing/           # Test stratejisi

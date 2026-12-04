@@ -12,6 +12,9 @@ hero:
       text: React Standards
       link: /frontend/react/
     - theme: alt
+      text: Flutter Standards
+      link: /mobile/flutter/
+    - theme: alt
       text: GitHub
       link: https://github.com/gurkanucar/coding-standards
 features:
@@ -21,4 +24,7 @@ features:
   - title: React + Vite
     details: Project setup, feature architecture, TanStack Query, Zustand, routing, error handling, deployment.
     link: /frontend/react/
+  - title: Flutter
+    details: Project setup and builds, go_router, localization, storage, permissions, notifications, media and 40+ package recipes.
+    link: /mobile/flutter/
 ---
