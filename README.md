@@ -30,6 +30,21 @@ docs/api/rest/
 └── naming.tr.md    # Türkçe
 ```
 
+## Docs site
+
+The documents are also published as a website with search, a sidebar and a language switcher:
+https://gurkanucar.github.io/coding-standards/
+
+The site is built with [VitePress](https://vitepress.dev/) from the same Markdown files and deployed to GitHub Pages on every push to `main`. To run it locally:
+
+```bash
+pnpm install
+pnpm docs:dev      # http://localhost:5173/coding-standards/
+pnpm docs:build    # production build into docs/.vitepress/dist
+```
+
+New documents appear in the sidebar automatically. A folder's `README.md` is its index page; the sidebar follows the order of the links in that README.
+
 ## Contributing
 
 - Add every new document in both languages: `name.md` (English) and `name.tr.md` (Turkish).
