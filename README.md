@@ -1,4 +1,4 @@
-# Coding Standards
+# Engineering Handbook
 
 🇬🇧 English | [🇹🇷 Türkçe](README.tr.md)
 
@@ -35,22 +35,22 @@ docs/api/rest/
 ## Docs site
 
 The documents are also published as a website with search, a sidebar and a language switcher:
-https://gurkanucar.github.io/coding-standards/
+https://gurkanucar.github.io/engineering-handbook/
 
 The site is built with [VitePress](https://vitepress.dev/) from the same Markdown files and deployed to GitHub Pages on every push to `main`. To run it locally:
 
 ```bash
 pnpm install
-pnpm docs:dev      # http://localhost:5173/coding-standards/
+pnpm docs:dev      # http://localhost:5173/engineering-handbook/
 pnpm docs:build    # production build into docs/.vitepress/dist
 ```
 
 ### Using the documents with an LLM
 
 - Every page has a **Copy page** button (copy as Markdown, view as Markdown, open in ChatGPT/Claude) and a **Download as Markdown** button.
-- Every page is also served as plain Markdown: add `.md` to its URL, e.g. `/coding-standards/backend/code-structure.md`.
-- [`llms.txt`](https://gurkanucar.github.io/coding-standards/llms.txt) lists every English document with its link ([llmstxt.org](https://llmstxt.org/) format).
-- [`llms-full.txt`](https://gurkanucar.github.io/coding-standards/llms-full.txt) holds every English document in one file, ready to attach to a chat or a project.
+- Every page is also served as plain Markdown: add `.md` to its URL, e.g. `/engineering-handbook/backend/code-structure.md`.
+- [`llms.txt`](https://gurkanucar.github.io/engineering-handbook/llms.txt) lists every English document with its link ([llmstxt.org](https://llmstxt.org/) format).
+- [`llms-full.txt`](https://gurkanucar.github.io/engineering-handbook/llms-full.txt) holds every English document in one file, ready to attach to a chat or a project.
 
 New documents appear in the sidebar automatically. A folder's `README.md` is its index page; the sidebar follows the order of the links in that README.
 

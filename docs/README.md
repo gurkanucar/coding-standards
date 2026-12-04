@@ -1,7 +1,7 @@
 ---
 layout: home
 hero:
-  name: Coding Standards
+  name: Engineering Handbook
   text: Engineering standards for my projects
   tagline: Frontend, backend, API design, database design and more. Every page is available in English and Turkish.
   actions:
@@ -16,7 +16,7 @@ hero:
       link: /mobile/flutter/
     - theme: alt
       text: GitHub
-      link: https://github.com/gurkanucar/coding-standards
+      link: https://github.com/gurkanucar/engineering-handbook
 features:
   - title: Technology Selection
     details: Which backend, database, broker, frontend, mobile, auth and deployment stack to pick, by project scale.

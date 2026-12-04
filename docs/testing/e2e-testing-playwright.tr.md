@@ -7,7 +7,7 @@ Postman rehberinde ([api-testing-postman.tr.md](api-testing-postman.tr.md)) kull
 1. **API testi**: hızlı, HTTP seviyesinde testler (login → CRUD). `examples/testing/postman/examples` içindeki mock sunucuya karşı **tamamen çalıştırılabilir**.
 2. **Tarayıcı / UI E2E**: gerçek bir tarayıcıyı login formundan geçirip sayfada CRUD yaptırmak. **Bu da çalıştırılabilir**: mock sunucu `/app` adresinde küçük bir demo SPA sunar; tarayıcının yazmasını, tıklamasını ve satır silmesini gözünüzle izleyebilirsiniz.
 
-Çalıştırılabilir proje [`examples/testing/playwright`](https://github.com/gurkanucar/coding-standards/tree/main/examples/testing/playwright) altındadır. Bu testlerin unit ve integration testlerinin yanında nerede durduğu için [backend-testing.tr.md](backend-testing.tr.md), yük ve performans testleri için [load-testing.tr.md](load-testing.tr.md) dokümanına bakın.
+Çalıştırılabilir proje [`examples/testing/playwright`](https://github.com/gurkanucar/engineering-handbook/tree/main/examples/testing/playwright) altındadır. Bu testlerin unit ve integration testlerinin yanında nerede durduğu için [backend-testing.tr.md](backend-testing.tr.md), yük ve performans testleri için [load-testing.tr.md](load-testing.tr.md) dokümanına bakın.
 
 > **API mi E2E mi, hangisini yazmalıyım?** API testleri hızlı ve kararlıdır; sözleşmeyi (status, body, header) doğrular. UI testleri daha yavaştır ama tüm stack'in gerçek bir kullanıcı için çalıştığını kanıtlar. Sağlıklı bir test paketi çoğunlukla API testlerinden oluşur; üstünde kritik akışları kapsayan ince bir UI katmanı bulunur.
 
@@ -29,7 +29,7 @@ Tüm yollar `examples/testing/playwright` klasörüne göredir.
 | `tests/ui/users.spec.js` | Demo SPA'ya karşı UI CRUD akışı |
 | `tests/ui/pages/UsersPage.js` | `/app` sayfası için Page Object Model |
 
-Demo frontend'in kendisi mock sunucunun içindedir: [`examples/testing/postman/examples/public/app.html`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/examples/public/app.html) (`http://localhost:3000/app` adresinde sunulur).
+Demo frontend'in kendisi mock sunucunun içindedir: [`examples/testing/postman/examples/public/app.html`](https://github.com/gurkanucar/engineering-handbook/blob/main/examples/testing/postman/examples/public/app.html) (`http://localhost:3000/app` adresinde sunulur).
 
 ---
 
@@ -135,7 +135,7 @@ flowchart LR
 
 ### Fixture'lar: bir kez login ol, her yerde kullan
 
-[`tests/fixtures.js`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/playwright/tests/fixtures.js) **worker başına bir kez** login olur ve her teste önceden authenticate edilmiş bir context verir. Bir spec içinde login'i asla tekrarlamazsınız. Kısaltılmış hali:
+[`tests/fixtures.js`](https://github.com/gurkanucar/engineering-handbook/blob/main/examples/testing/playwright/tests/fixtures.js) **worker başına bir kez** login olur ve her teste önceden authenticate edilmiş bir context verir. Bir spec içinde login'i asla tekrarlamazsınız. Kısaltılmış hali:
 
 ```javascript
 import { test as base, request, expect } from "@playwright/test";

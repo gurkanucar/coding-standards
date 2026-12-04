@@ -10,14 +10,14 @@ Aynı mock sunucuyu [e2e-testing-playwright.tr.md](e2e-testing-playwright.tr.md)
 
 ## Bu klasörde neler var
 
-Tüm dosyalar [`examples/testing/postman`](https://github.com/gurkanucar/coding-standards/tree/main/examples/testing/postman) altındadır:
+Tüm dosyalar [`examples/testing/postman`](https://github.com/gurkanucar/engineering-handbook/tree/main/examples/testing/postman) altındadır:
 
 | Dosya | Amaç |
 | --- | --- |
-| [`examples/server.js`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/examples/server.js) | Çalıştırılabilir mock REST + WebSocket API (Express + ws) |
-| [`examples/package.json`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/examples/package.json) | Dependency'ler (`express`, `ws`) ve başlatma script'leri |
-| [`postman-collection.json`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/postman-collection.json) | İçe aktarılabilir collection — Auth, Users, Items, testleriyle birlikte |
-| [`postman-environment.json`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/postman-environment.json) | İçe aktarılabilir environment — `baseUrl`, `wsUrl`, token'lar |
+| [`examples/server.js`](https://github.com/gurkanucar/engineering-handbook/blob/main/examples/testing/postman/examples/server.js) | Çalıştırılabilir mock REST + WebSocket API (Express + ws) |
+| [`examples/package.json`](https://github.com/gurkanucar/engineering-handbook/blob/main/examples/testing/postman/examples/package.json) | Dependency'ler (`express`, `ws`) ve başlatma script'leri |
+| [`postman-collection.json`](https://github.com/gurkanucar/engineering-handbook/blob/main/examples/testing/postman/postman-collection.json) | İçe aktarılabilir collection — Auth, Users, Items, testleriyle birlikte |
+| [`postman-environment.json`](https://github.com/gurkanucar/engineering-handbook/blob/main/examples/testing/postman/postman-environment.json) | İçe aktarılabilir environment — `baseUrl`, `wsUrl`, token'lar |
 
 ---
 

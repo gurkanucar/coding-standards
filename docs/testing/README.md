@@ -11,4 +11,4 @@ What to test, how, and with which tools.
 3. [API and E2E Testing with Playwright](e2e-testing-playwright.md)
 4. [Load Testing and Performance](load-testing.md)
 
-The runnable examples (a mock REST + WebSocket server, a Postman collection and Playwright tests) are in [`examples/testing/`](https://github.com/gurkanucar/coding-standards/tree/main/examples/testing). After `pnpm install` at the repo root they run with `pnpm --dir examples/testing/playwright test`.
+The runnable examples (a mock REST + WebSocket server, a Postman collection and Playwright tests) are in [`examples/testing/`](https://github.com/gurkanucar/engineering-handbook/tree/main/examples/testing). After `pnpm install` at the repo root they run with `pnpm --dir examples/testing/playwright test`.

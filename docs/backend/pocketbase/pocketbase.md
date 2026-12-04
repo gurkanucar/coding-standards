@@ -52,7 +52,7 @@ At the time of writing (December 2026) the latest release is **v0.43.0** (30 Nov
 
 ## 2. Project structure and naming
 
-Working template: [`examples/pocketbase/`](https://github.com/gurkanucar/coding-standards/tree/main/examples/pocketbase). It contains `docker-compose.yml`, `docker-compose.local.yml`, `.env.example`, the backend Dockerfile, `entrypoint.sh`, `main.pb.js` + `lib/mail.js` with time zone and SMTP setup, the low-log migration and nginx. In a new project, copy it and replace the `myapp` placeholder with the project name: `grep -rl myapp . | xargs sed -i '' 's/myapp/<app>/g'` (`sed -i` on Linux). The template was tested end to end in Docker (PocketBase 0.43.0, two projects on the same shared network): isolation between projects, Mailpit, realtime/SSE, per-person rate limiting, restart/redeploy, 503 during a backend outage and the Istanbul time zone.
+Working template: [`examples/pocketbase/`](https://github.com/gurkanucar/engineering-handbook/tree/main/examples/pocketbase). It contains `docker-compose.yml`, `docker-compose.local.yml`, `.env.example`, the backend Dockerfile, `entrypoint.sh`, `main.pb.js` + `lib/mail.js` with time zone and SMTP setup, the low-log migration and nginx. In a new project, copy it and replace the `myapp` placeholder with the project name: `grep -rl myapp . | xargs sed -i '' 's/myapp/<app>/g'` (`sed -i` on Linux). The template was tested end to end in Docker (PocketBase 0.43.0, two projects on the same shared network): isolation between projects, Mailpit, realtime/SSE, per-person rate limiting, restart/redeploy, 503 during a backend outage and the Istanbul time zone.
 
 ```
 backend/

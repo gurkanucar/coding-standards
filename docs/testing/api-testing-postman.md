@@ -10,14 +10,14 @@ The same mock server is used by the Playwright tests in [e2e-testing-playwright.
 
 ## What's in this folder
 
-All files live in [`examples/testing/postman`](https://github.com/gurkanucar/coding-standards/tree/main/examples/testing/postman):
+All files live in [`examples/testing/postman`](https://github.com/gurkanucar/engineering-handbook/tree/main/examples/testing/postman):
 
 | File | Purpose |
 | --- | --- |
-| [`examples/server.js`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/examples/server.js) | Runnable mock REST + WebSocket API (Express + ws) |
-| [`examples/package.json`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/examples/package.json) | Dependencies (`express`, `ws`) and start scripts |
-| [`postman-collection.json`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/postman-collection.json) | Importable collection — Auth, Users, Items, with tests |
-| [`postman-environment.json`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/postman-environment.json) | Importable environment — `baseUrl`, `wsUrl`, tokens |
+| [`examples/server.js`](https://github.com/gurkanucar/engineering-handbook/blob/main/examples/testing/postman/examples/server.js) | Runnable mock REST + WebSocket API (Express + ws) |
+| [`examples/package.json`](https://github.com/gurkanucar/engineering-handbook/blob/main/examples/testing/postman/examples/package.json) | Dependencies (`express`, `ws`) and start scripts |
+| [`postman-collection.json`](https://github.com/gurkanucar/engineering-handbook/blob/main/examples/testing/postman/postman-collection.json) | Importable collection — Auth, Users, Items, with tests |
+| [`postman-environment.json`](https://github.com/gurkanucar/engineering-handbook/blob/main/examples/testing/postman/postman-environment.json) | Importable environment — `baseUrl`, `wsUrl`, tokens |
 
 ---
 

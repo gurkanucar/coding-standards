@@ -52,7 +52,7 @@ Bu belge yazılırken (Aralık 2026) en son sürüm **v0.43.0** (30 Kasım 2026)
 
 ## 2. Proje yapısı ve isimlendirme
 
-Çalışır şablon: [`examples/pocketbase/`](https://github.com/gurkanucar/coding-standards/tree/main/examples/pocketbase). İçinde `docker-compose.yml`, `docker-compose.local.yml`, `.env.example`, backend Dockerfile, `entrypoint.sh`, saat dilimi ve SMTP ayarlı `main.pb.js` + `lib/mail.js`, az-log migration'ı ve nginx bulunur. Yeni projede kopyala ve `myapp` yer tutucusunu proje adıyla değiştir: `grep -rl myapp . | xargs sed -i '' 's/myapp/<app>/g'` (Linux'ta `sed -i`). Şablon Docker'da uçtan uca denendi (PocketBase 0.43.0, aynı ortak ağda iki proje): projeler arası izolasyon, Mailpit, realtime/SSE, kişi başı rate limit, restart/redeploy, backend kesintisinde 503 ve İstanbul saat dilimi.
+Çalışır şablon: [`examples/pocketbase/`](https://github.com/gurkanucar/engineering-handbook/tree/main/examples/pocketbase). İçinde `docker-compose.yml`, `docker-compose.local.yml`, `.env.example`, backend Dockerfile, `entrypoint.sh`, saat dilimi ve SMTP ayarlı `main.pb.js` + `lib/mail.js`, az-log migration'ı ve nginx bulunur. Yeni projede kopyala ve `myapp` yer tutucusunu proje adıyla değiştir: `grep -rl myapp . | xargs sed -i '' 's/myapp/<app>/g'` (Linux'ta `sed -i`). Şablon Docker'da uçtan uca denendi (PocketBase 0.43.0, aynı ortak ağda iki proje): projeler arası izolasyon, Mailpit, realtime/SSE, kişi başı rate limit, restart/redeploy, backend kesintisinde 503 ve İstanbul saat dilimi.
 
 ```
 backend/

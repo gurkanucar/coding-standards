@@ -7,7 +7,7 @@ A hands-on guide to testing the same mock API used in the Postman tutorial ([api
 1. **API testing**: fast HTTP-level tests (login → CRUD). **Fully runnable** against the mock server in `examples/testing/postman/examples`.
 2. **Browser / UI E2E**: drive a real browser through a login form → CRUD on a page. **Also runnable**: the mock server serves a small demo SPA at `/app`, so you can literally watch the browser type, click, and delete rows.
 
-The runnable project lives in [`examples/testing/playwright`](https://github.com/gurkanucar/coding-standards/tree/main/examples/testing/playwright). For where these tests sit next to unit and integration tests, see [backend-testing.md](backend-testing.md); for load and performance tests, see [load-testing.md](load-testing.md).
+The runnable project lives in [`examples/testing/playwright`](https://github.com/gurkanucar/engineering-handbook/tree/main/examples/testing/playwright). For where these tests sit next to unit and integration tests, see [backend-testing.md](backend-testing.md); for load and performance tests, see [load-testing.md](load-testing.md).
 
 > **API vs E2E: which do I write?** API tests are fast, stable, and assert the contract (status, body, headers). UI tests are slower but prove the whole stack works for a real user. A healthy suite is mostly API tests with a thin layer of critical-path UI flows on top.
 
@@ -29,7 +29,7 @@ All paths are relative to `examples/testing/playwright`.
 | `tests/ui/users.spec.js` | UI CRUD flow against the demo SPA |
 | `tests/ui/pages/UsersPage.js` | Page Object Model for the `/app` page |
 
-The demo frontend itself lives in the mock server: [`examples/testing/postman/examples/public/app.html`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/postman/examples/public/app.html) (served at `http://localhost:3000/app`).
+The demo frontend itself lives in the mock server: [`examples/testing/postman/examples/public/app.html`](https://github.com/gurkanucar/engineering-handbook/blob/main/examples/testing/postman/examples/public/app.html) (served at `http://localhost:3000/app`).
 
 ---
 
@@ -135,7 +135,7 @@ flowchart LR
 
 ### Fixtures: log in once, reuse everywhere
 
-[`tests/fixtures.js`](https://github.com/gurkanucar/coding-standards/blob/main/examples/testing/playwright/tests/fixtures.js) logs in **once per worker** and hands every test a pre-authenticated context. You never repeat the login in a spec. A shortened version:
+[`tests/fixtures.js`](https://github.com/gurkanucar/engineering-handbook/blob/main/examples/testing/playwright/tests/fixtures.js) logs in **once per worker** and hands every test a pre-authenticated context. You never repeat the login in a spec. A shortened version:
 
 ```javascript
 import { test as base, request, expect } from "@playwright/test";

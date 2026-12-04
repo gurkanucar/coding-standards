@@ -10,7 +10,7 @@ import llmstxt, { copyOrDownloadAsMarkdownButtons } from 'vitepress-plugin-llms'
 //   api/rest/rest-api-design.tr.md  -> /tr/api/rest/rest-api-design
 //   frontend/react/README.md        -> /frontend/react/
 const DOCS_DIR = path.resolve(__dirname, '..')
-const REPO = 'gurkanucar/coding-standards'
+const REPO = 'gurkanucar/engineering-handbook'
 
 type Lang = 'en' | 'tr'
 
@@ -108,8 +108,8 @@ function resolveSourceLinks(md: any) {
 
 // Mermaid diagrams render on the site the same way GitHub renders them.
 export default withMermaid(defineConfig({
-  title: 'Coding Standards',
-  base: '/coding-standards/',
+  title: 'Engineering Handbook',
+  base: '/engineering-handbook/',
   cleanUrls: true,
   lastUpdated: true,
   rewrites,
@@ -153,7 +153,7 @@ export default withMermaid(defineConfig({
       themeConfig: {
         sidebar: sidebar('en'),
         editLink: {
-          pattern: ({ filePath }) => `https://github.com/gurkanucar/coding-standards/edit/main/docs/${filePath}`,
+          pattern: ({ filePath }) => `https://github.com/gurkanucar/engineering-handbook/edit/main/docs/${filePath}`,
           text: 'Edit this page on GitHub',
         },
       },
@@ -166,7 +166,7 @@ export default withMermaid(defineConfig({
       themeConfig: {
         sidebar: sidebar('tr'),
         editLink: {
-          pattern: ({ filePath }) => `https://github.com/gurkanucar/coding-standards/edit/main/docs/${filePath}`,
+          pattern: ({ filePath }) => `https://github.com/gurkanucar/engineering-handbook/edit/main/docs/${filePath}`,
           text: "Bu sayfayı GitHub'da düzenle",
         },
         outline: { label: 'Bu sayfada', level: [2, 3] },

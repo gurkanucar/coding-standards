@@ -1,7 +1,7 @@
 ---
 layout: home
 hero:
-  name: Coding Standards
+  name: Engineering Handbook
   text: Projelerimin mühendislik standartları
   tagline: Frontend, backend, API tasarımı, veritabanı tasarımı ve daha fazlası. Her sayfa Türkçe ve İngilizce okunabilir.
   actions:
@@ -16,7 +16,7 @@ hero:
       link: /tr/mobile/flutter/
     - theme: alt
       text: GitHub
-      link: https://github.com/gurkanucar/coding-standards
+      link: https://github.com/gurkanucar/engineering-handbook
 features:
   - title: Teknoloji Seçimi
     details: Proje ölçeğine göre hangi backend, veritabanı, broker, frontend, mobil, auth ve deployment stack'i seçilir.
