@@ -344,6 +344,8 @@ public record ApiResponse<T>(T data, Object meta) {
 
 ## Tenancy
 
+> **Standard vs this project:** new projects name the tenant column `tenant_id` (`tenantId` in code), see [Project Structure](../../architecture/project-structure.md). The reference project calls it `workspace_id` / `workspaceId`; the rules below are the same with either name.
+
 - The tenant is resolved once per request by `TenantContext.currentWorkspaceId()`: from the token, or from `X-Workspace-Id` for roles allowed to switch, always checked against the token. It never comes from the URL or the request body.
 - Every tenant-scoped entity has a `UUID workspaceId` column with an index that starts with `workspace_id`. Child rows that are always loaded through their parent (receipt items) inherit the parent's scope.
 - Every repository method a use case calls takes the workspace: `findByIdAndWorkspaceId`, `existsByWorkspaceIdAndName`, `deleteByWorkspaceId`. A plain `findById` is used only inside a finder that checks the workspace.

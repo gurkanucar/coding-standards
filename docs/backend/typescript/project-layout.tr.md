@@ -335,6 +335,8 @@ Web'de `toApiError(res)` body'yi `ProblemDetails.safeParse` ile ayrıştırır; 
 
 ## Tenancy
 
+> **Standart ve bu proje:** yeni projelerde tenant kolonunun adı `tenant_id`'dir (kodda `tenantId`), bkz. [Proje Yapısı](../../architecture/project-structure.tr.md). Referans proje bunu `organization_id` / `organizationId` olarak adlandırır (repository imzalarında `orgId`); aşağıdaki kurallar iki adla da aynıdır.
+
 - Tenant, organizasyondur. `Actor.organizationId` doğrulanmış access token'dan ve session'ın DB'deki üyeliğinden gelir; asla URL'den veya body'den okunmaz.
 - Her tenant tablosunda `organization_id NOT NULL` vardır ve index'leri bu kolonla başlar (`organization_id, created_at desc, id desc` üzerinde `todos_org_created_idx`).
 - Her repository fonksiyonu `orgId`'yi `db`'den hemen sonra alır ve `where`'e koyar. Onsuz bir "id ile bul" yoktur.

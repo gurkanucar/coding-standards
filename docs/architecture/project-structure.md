@@ -143,6 +143,7 @@ My business projects are multi-tenant (organization → workspace, or organizati
 - Every repository call that reads or writes tenant data is scoped by tenant: the tenant id is a parameter of every repository function, or a finder checks it right after loading the record.
 - A record of another tenant is answered with **404**, not 403, so its existence is not revealed.
 - The tenant filter comes first in every list query.
+- The column is named `tenant_id` (`tenantId` in code) in every table, whatever the tenant is called in the product (company, workspace, organization). Schema rules are in the [Database Design Guide](../database/design/database-design.md).
 
 Why this matters is in [API Vulnerabilities](../security/api-vulnerabilities.md) (BOLA and the missing tenant filter).
 
@@ -198,6 +199,7 @@ These came up when the three projects were compared. They are listed here so the
 | Helpers that are not use cases (finders, schedulers, builders) live in the `usecase` folder | Give them their own folder or file role |
 | A use case returns an HTTP type (`ResponseEntity`) | Use cases return data; the transport layer builds the response |
 | Entities reference their tenant in three different ways | One way, used everywhere |
+| The tenant column is named after the product's concept (`workspace_id`, `organization_id`) | `tenant_id` in every table |
 | Schema managed by `ddl-auto: update` in production | Migrations only (Flyway, goose, drizzle-kit) |
 | Mapping sometimes in the use case, sometimes in the route | Mapping happens in one place per stack |
 | The boundary rule exists on the server but not on the web app | The same kind of check on both sides |

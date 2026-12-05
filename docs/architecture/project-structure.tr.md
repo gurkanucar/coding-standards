@@ -143,6 +143,7 @@ Kurallar:
 - Tenant verisini okuyan veya yazan her repository çağrısı tenant'la sınırlanır: tenant id'si her repository fonksiyonunun parametresidir ya da bir finder kaydı yükledikten hemen sonra bunu kontrol eder.
 - Başka bir tenant'ın kaydına **403 değil 404** dönülür; böylece kaydın var olduğu belli olmaz.
 - Her liste sorgusunda tenant filtresi ilk sıradadır.
+- Kolonun adı, tenant üründe nasıl adlandırılırsa adlandırılsın (şirket, workspace, organizasyon), her tabloda `tenant_id`'dir (kodda `tenantId`). Şema kuralları [Veritabanı Tasarım Rehberi](../database/design/database-design.tr.md) dokümanındadır.
 
 Bunun neden önemli olduğu [API Zafiyetleri](../security/api-vulnerabilities.tr.md) dokümanında (BOLA ve unutulan tenant filtresi).
 
@@ -198,6 +199,7 @@ Bunlar üç proje karşılaştırılırken çıktı. Bir sonraki proje tekrar et
 | Use case olmayan yardımcılar (finder'lar, scheduler'lar, builder'lar) `usecase` klasöründe duruyor | Onlara kendi klasörlerini veya dosya rollerini verin |
 | Bir use case HTTP tipi dönüyor (`ResponseEntity`) | Use case'ler veri döner; cevabı transport katmanı kurar |
 | Entity'ler tenant'larına üç farklı şekilde referans veriyor | Tek bir şekil, her yerde |
+| Tenant kolonu üründeki kavramın adını taşıyor (`workspace_id`, `organization_id`) | Her tabloda `tenant_id` |
 | Şema production'da `ddl-auto: update` ile yönetiliyor | Sadece migration (Flyway, goose, drizzle-kit) |
 | Mapping bazen use case'te, bazen route'ta yapılıyor | Mapping her stack'te tek bir yerde yapılır |
 | Sınır kuralı sunucuda var ama web uygulamasında yok | İki tarafta da aynı türden bir kontrol |

@@ -335,6 +335,8 @@ On the web, `toApiError(res)` parses the body with `ProblemDetails.safeParse`, s
 
 ## Tenancy
 
+> **Standard vs this project:** new projects name the tenant column `tenant_id` (`tenantId` in code), see [Project Structure](../../architecture/project-structure.md). The reference project calls it `organization_id` / `organizationId` (`orgId` in repository signatures); the rules below are the same with either name.
+
 - The tenant is the organization. `Actor.organizationId` comes from the verified access token plus the session's membership in the DB; it is never read from the URL or body.
 - Every tenant table has `organization_id NOT NULL`, and its indexes start with it (`todos_org_created_idx` on `organization_id, created_at desc, id desc`).
 - Every repository function takes `orgId` right after `db` and puts it in the `where`. There is no "find by id" without it.

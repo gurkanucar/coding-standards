@@ -344,6 +344,8 @@ public record ApiResponse<T>(T data, Object meta) {
 
 ## Tenancy
 
+> **Standart ve bu proje:** yeni projelerde tenant kolonunun adı `tenant_id`'dir (kodda `tenantId`), bkz. [Proje Yapısı](../../architecture/project-structure.tr.md). Referans proje bunu `workspace_id` / `workspaceId` olarak adlandırır; aşağıdaki kurallar iki adla da aynıdır.
+
 - Tenant her istekte bir kez `TenantContext.currentWorkspaceId()` ile çözülür: token'dan ya da workspace değiştirmesine izin verilen roller için `X-Workspace-Id` header'ından; her durumda token'a göre doğrulanır. Asla URL'den veya request body'den gelmez.
 - Tenant'a bağlı her entity'nin `UUID workspaceId` kolonu ve `workspace_id` ile başlayan bir index'i vardır. Her zaman ebeveyni üzerinden yüklenen alt satırlar (fiş kalemleri) ebeveynin kapsamını devralır.
 - Use case'in çağırdığı her repository metodu workspace'i parametre olarak alır: `findByIdAndWorkspaceId`, `existsByWorkspaceIdAndName`, `deleteByWorkspaceId`. Düz `findById` sadece workspace'i kontrol eden bir finder içinde kullanılır.
