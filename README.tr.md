@@ -2,7 +2,7 @@
 
 [🇬🇧 English](README.md) | 🇹🇷 Türkçe
 
-Projelerimde kullandığım mühendislik standartları: frontend, backend, API tasarımı, veritabanı tasarımı ve daha fazlası.
+Yazılımı nasıl tasarlıyor, geliştiriyor, test ediyor ve yayına alıyorum: mimari ve proje yapısı, backend, API ve veritabanı tasarımı, güvenlik, test, frontend ve mobil; gerçek projelerden derlendi.
 
 ## Yapı
 

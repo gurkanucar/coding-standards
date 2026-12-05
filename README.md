@@ -2,7 +2,7 @@
 
 🇬🇧 English | [🇹🇷 Türkçe](README.tr.md)
 
-My personal engineering standards for projects: frontend, backend, API design, database design and more.
+How I design, build, test and ship software: architecture and project structure, backend, API and database design, security, testing, frontend and mobile, drawn from real projects.
 
 ## Structure
 
