@@ -40,7 +40,7 @@ features:
     details: Testcontainers ile entegrasyon testleri, Postman ile API testleri, Playwright ile E2E ve k6 ile yük testleri; çalıştırılabilir örneklerle.
     link: /tr/testing/
   - title: React + Vite
-    details: Proje kurulumu, feature mimarisi, TanStack Query, Zustand, routing, hata yönetimi, deployment.
+    details: Proje kurulumu, feature mimarisi, shadcn/ui bileşenleri ve admin layout'u, TanStack Query, Zustand, routing, hata yönetimi, deployment.
     link: /tr/frontend/react/
   - title: Flutter
     details: Proje kurulumu ve build, go_router, localization, storage, izinler, bildirimler, medya ve 40'tan fazla paket tarifi.

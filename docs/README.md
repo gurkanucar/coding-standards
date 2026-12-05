@@ -40,7 +40,7 @@ features:
     details: Integration tests with Testcontainers, API tests with Postman, E2E with Playwright and load tests with k6, with runnable examples.
     link: /testing/
   - title: React + Vite
-    details: Project setup, feature architecture, TanStack Query, Zustand, routing, error handling, deployment.
+    details: Project setup, feature architecture, shadcn/ui components and admin layout, TanStack Query, Zustand, routing, error handling, deployment.
     link: /frontend/react/
   - title: Flutter
     details: Project setup and builds, go_router, localization, storage, permissions, notifications, media and 40+ package recipes.

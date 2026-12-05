@@ -28,8 +28,9 @@ Standards for React applications built with Vite and TypeScript. Read them in th
 
 ## UI patterns
 
-14. [Table Actions and Filters](table-actions-and-filters.md)
+14. [shadcn/ui Frontend Standards](shadcn-ui.md)
+15. [Table Actions and Filters](table-actions-and-filters.md)
 
 ## Deployment
 
-15. [Docker and Nginx Deployment](docker-nginx-deployment.md)
+16. [Docker and Nginx Deployment](docker-nginx-deployment.md)

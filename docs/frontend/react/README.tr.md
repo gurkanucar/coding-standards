@@ -28,8 +28,9 @@ Vite ve TypeScript ile geliştirilen React uygulamaları için standartlar. Bu s
 
 ## UI kalıpları
 
-14. [Tablo Aksiyonları ve Filtreler](table-actions-and-filters.tr.md)
+14. [shadcn/ui Frontend Standartları](shadcn-ui.tr.md)
+15. [Tablo Aksiyonları ve Filtreler](table-actions-and-filters.tr.md)
 
 ## Deployment
 
-15. [Docker ve Nginx ile Deployment](docker-nginx-deployment.tr.md)
+16. [Docker ve Nginx ile Deployment](docker-nginx-deployment.tr.md)
