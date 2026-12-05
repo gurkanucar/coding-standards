@@ -350,6 +350,7 @@ spring:
 
 ## Related documents
 
+- [Database Design Guide](../database/design/database-design.md): naming, types, constraints, indexes and migrations at the schema level
 - [Code Structure and Layers](code-structure.md)
 - [REST API Design Guide](../api/rest/rest-api-design.md): pagination (section 7), concurrency and `If-Match` (section 10)
 - [Injection and Input Handling](../security/injection-and-input.md): bind parameters, sort allowlists

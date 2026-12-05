@@ -350,6 +350,7 @@ spring:
 
 ## İlgili dokümanlar
 
+- [Veritabanı Tasarım Rehberi](../database/design/database-design.tr.md): şema seviyesinde isimlendirme, tipler, kısıtlar, index'ler ve migration'lar
 - [Kod Yapısı ve Katmanlar](code-structure.tr.md)
 - [REST API Tasarım Rehberi](../api/rest/rest-api-design.tr.md): pagination (bölüm 7), concurrency ve `If-Match` (bölüm 10)
 - [Injection ve Girdi İşleme](../security/injection-and-input.tr.md): bind parametreleri, sıralama allowlist'leri

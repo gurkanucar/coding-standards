@@ -2,7 +2,7 @@
 
 [🇬🇧 English](README.md) | 🇹🇷 Türkçe
 
-Gerçek projelerden çıkarılan derslere dayanan backend standartları. Örnekler çoğunlukla Spring Boot'tandır, çünkü bu derslerin çoğu orada öğrenildi; ama kurallar Go + chi ve TypeScript + Hono için de geçerlidir. API tasarımı [REST API tasarım rehberinde](../api/rest/rest-api-design.tr.md), teknoloji seçimleri [Teknoloji Seçimi](../architecture/technology-selection/README.tr.md) bölümünde, güvenlik hataları [Güvenlik](../security/README.tr.md) bölümündedir.
+Gerçek projelerden çıkarılan derslere dayanan backend standartları. Örnekler çoğunlukla Spring Boot'tandır, çünkü bu derslerin çoğu orada öğrenildi; ama kurallar Go + chi ve TypeScript + Hono için de geçerlidir. API tasarımı [REST API tasarım rehberinde](../api/rest/rest-api-design.tr.md), şema tasarımı [Veritabanı Tasarım Rehberi](../database/design/database-design.tr.md) dokümanında, teknoloji seçimleri [Teknoloji Seçimi](../architecture/technology-selection/README.tr.md) bölümünde, güvenlik hataları [Güvenlik](../security/README.tr.md) bölümündedir.
 
 ## Gün 1: her yeni projede kurulanlar
 

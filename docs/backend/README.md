@@ -2,7 +2,7 @@
 
 🇬🇧 English | [🇹🇷 Türkçe](README.tr.md)
 
-Backend standards drawn from the lessons of real projects. The examples are mostly Spring Boot, where most of these lessons were learned, but the rules apply to Go + chi and TypeScript + Hono as well. API design itself lives in the [REST API design guide](../api/rest/rest-api-design.md), technology choices in [Technology Selection](../architecture/technology-selection/README.md) and security mistakes in [Security](../security/README.md).
+Backend standards drawn from the lessons of real projects. The examples are mostly Spring Boot, where most of these lessons were learned, but the rules apply to Go + chi and TypeScript + Hono as well. API design itself lives in the [REST API design guide](../api/rest/rest-api-design.md), schema design in the [Database Design Guide](../database/design/database-design.md), technology choices in [Technology Selection](../architecture/technology-selection/README.md) and security mistakes in [Security](../security/README.md).
 
 ## Day 1: set up in every new project
 
